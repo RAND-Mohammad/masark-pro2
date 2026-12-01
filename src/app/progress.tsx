@@ -34,8 +34,10 @@ export default function LearningProgressScreen() {
       <Text style={[ui.title, en && styles.ltr]}>{text('تقدّم التعلم', 'Learning progress')}</Text>
       <Text style={[ui.text, en && styles.ltr]}>{text('تابعي الموارد التي سجلتِ إكمالها. التقدم إقرار ذاتي، ولا يثبت مستوى إتقان المهارة.', 'Track resources you marked as complete. Progress is self-reported and does not prove skill proficiency.')}</Text>
       <View style={styles.summary}>
-        <Text style={styles.summaryNumber}>{state.ready ? `${percentage}%` : '—'}</Text>
-        <Text style={[styles.summaryLabel, en && styles.ltr]}>{en ? `${completedCount} of ${visibleResources.length} resources in your plan marked complete` : `${completedCount} من ${visibleResources.length} موارد مرتبطة بخطتك مسجلة كمكتملة`}</Text>
+        <View style={[styles.summaryTop, en && styles.summaryTopLtr]}>
+          <View style={styles.summaryMetric}><Text style={styles.summaryNumber}>{state.ready ? `${percentage}%` : '—'}</Text><Text style={[styles.summaryLabel, en && styles.ltr]}>{text('تقدم التعلم', 'Learning progress')}</Text></View>
+          <View style={styles.summaryMetric}><Text style={styles.summaryCount}>{state.ready ? `${completedCount}/${visibleResources.length}` : '—'}</Text><Text style={[styles.summaryLabel, en && styles.ltr]}>{text('موارد مكتملة', 'resources complete')}</Text></View>
+        </View>
         <View style={styles.track}><View style={[styles.fill, { width: `${percentage}%` }]} /></View>
         <Text style={[styles.note, en && styles.ltr]}>{text('لا ترتفع تغطية مهاراتك إلا بعد توثيق المهارة في ملفك.', 'Skill coverage increases only after you document the skill in your profile.')}</Text>
       </View>
@@ -69,13 +71,17 @@ export default function LearningProgressScreen() {
 }
 
 const styles = createAdaptiveStyles(() => ({
-  summary: { backgroundColor: colors.contrastPanel, borderRadius: 22, padding: 20, gap: 10 },
+  summary: { backgroundColor: colors.contrastPanel, borderRadius: 20, padding: 17, gap: 12 },
+  summaryTop: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  summaryTopLtr: { flexDirection: 'row' },
+  summaryMetric: { flex: 1, gap: 2 },
   emptyState: { gap: 14 },
   emptyTitle: { color: colors.ink, fontSize: 21, lineHeight: 29, fontWeight: '800', textAlign: 'right' },
   emptyIcon: { width: 72, height: 72, borderRadius: 24, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', backgroundColor: colors.mint },
   emptyCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 17, gap: 8 },
-  summaryNumber: { color: colors.contrastOnPanel, fontSize: 40, fontWeight: '800', textAlign: 'right' },
-  summaryLabel: { color: colors.contrastOnPanel, opacity: 0.82, fontSize: 15, textAlign: 'right' },
+  summaryNumber: { color: colors.contrastAccent, fontSize: 30, lineHeight: 36, fontWeight: '800', textAlign: 'right' },
+  summaryCount: { color: colors.contrastOnPanel, fontSize: 24, lineHeight: 32, fontWeight: '800', textAlign: 'right' },
+  summaryLabel: { color: colors.contrastOnPanel, opacity: 0.82, fontSize: 11, lineHeight: 17, textAlign: 'right' },
   track: { height: 9, borderRadius: 8, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: '100%', backgroundColor: colors.contrastAccent, borderRadius: 8 },
   note: { color: colors.contrastOnPanel, opacity: 0.82, fontSize: 12, lineHeight: 20, textAlign: 'right' },

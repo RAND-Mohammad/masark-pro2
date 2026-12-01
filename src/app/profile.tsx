@@ -90,7 +90,7 @@ function ProfileRow({ icon, title, subtitle, onPress, english, last = false }: {
 }
 
 const styles = createAdaptiveStyles(() => ({
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', padding: 22, paddingBottom: 28, gap: 16 },
+  content: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, paddingBottom: 28, gap: 16 },
   profileHeader: { alignItems: 'center', gap: 5, paddingTop: 6, paddingBottom: 8 },
   settingsButton: { alignSelf: 'flex-end', width: 40, height: 40, borderRadius: 14, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center', marginTop: -28, marginBottom: 5 },

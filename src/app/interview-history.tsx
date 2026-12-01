@@ -93,7 +93,7 @@ export default function InterviewHistoryScreen() {
 }
 
 const styles = createAdaptiveStyles(() => ({
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', padding: 22, paddingBottom: 34, gap: 17 },
+  content: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 34, gap: 14 },
   ltr: { textAlign: 'left', writingDirection: 'ltr' },
   stats: { flexDirection: 'row-reverse', backgroundColor: colors.mint, borderRadius: 19, paddingVertical: 16 },
   stat: { flex: 1, alignItems: 'center', gap: 5, paddingHorizontal: 5 },

@@ -112,7 +112,7 @@ export default function ChooseGoalScreen() {
 }
 
 const styles = createAdaptiveStyles(() => ({
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', padding: 22, paddingBottom: 34, gap: 14 },
+  content: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, paddingBottom: 34, gap: 14 },
   ltr: { textAlign: 'left', writingDirection: 'ltr' },
   stepHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
   rowLtr: { flexDirection: 'row' },

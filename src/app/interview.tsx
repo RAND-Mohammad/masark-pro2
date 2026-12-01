@@ -36,6 +36,7 @@ const copy = {
     language: 'اللغة', arabic: 'العربية', english: 'English', role: 'اختر المسار الوظيفي',
     search: 'ابحث عن مسمى وظيفي', curated: 'الأسئلة المنتقاة', question: 'اختر سؤالًا للتدرب',
     questionType: 'نوع التدريب', technical: 'تقني', behavioral: 'سلوكي', generateTitle: 'ولّد أسئلة ملائمة لمسارك',
+    questionCount: 'السؤال', changeQuestion: 'تغيير السؤال', hideQuestions: 'إخفاء الأسئلة',
     generateDescription: 'بعد موافقتك، نرسل المسار الوظيفي ونوع التدريب فقط إلى Groq. لا نرسل سيرتك أو بيانات حسابك.',
     generateConsent: 'أوافق على إرسال المسار الوظيفي ونوع التدريب فقط إلى Groq لتوليد الأسئلة.', generateAction: 'توليد 3 أسئلة جديدة',
     generatedTitle: 'أسئلة مولّدة لمسارك', curatedTitle: 'أسئلة تدريبية منتقاة', generatedType: 'نوع الأسئلة المولّدة',
@@ -68,6 +69,7 @@ const copy = {
     language: 'Language', arabic: 'العربية', english: 'English', role: 'Choose a career path',
     search: 'Search job titles', curated: 'Curated practice', question: 'Choose a question',
     questionType: 'Practice type', technical: 'Technical', behavioral: 'Behavioral', generateTitle: 'Generate questions for this path',
+    questionCount: 'QUESTION', changeQuestion: 'Change question', hideQuestions: 'Hide questions',
     generateDescription: 'With your consent, only the selected career and practice type are sent to Groq. Your CV and account details are not sent.',
     generateConsent: 'I agree to send only the selected career and practice type to Groq to generate questions.', generateAction: 'Generate 3 new questions',
     generatedTitle: 'Questions generated for your path', curatedTitle: 'Curated practice questions', generatedType: 'Generated question type',
@@ -118,6 +120,7 @@ export default function InterviewScreen() {
   const [selectedPathOverride, setSelectedPathOverride] = useState(() => initialPathId(routeParam, null));
   const [touchedRole, setTouchedRole] = useState(false);
   const [rolePickerOpen, setRolePickerOpen] = useState(false);
+  const [questionPickerOpen, setQuestionPickerOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
   const [questionType, setQuestionType] = useState<InterviewPracticeType>('technical');
   const [generationConsent, setGenerationConsent] = useState(false);
@@ -198,6 +201,7 @@ export default function InterviewScreen() {
     if (!generated) return;
     setDraft({ key: contextKey, questionId: '', answer: '', aiConsent: false });
     setGenerationConsent(false);
+    setQuestionPickerOpen(false);
     setSelectedHistory(null);
   }
 
@@ -320,19 +324,28 @@ export default function InterviewScreen() {
         <Text style={[ui.heading, { textAlign }]}>{interview.questionSource === 'groq-adaptive' ? t.generatedTitle : t.curatedTitle}</Text>
         <Text style={[ui.note, { textAlign }]}>{interview.questionSource === 'groq-adaptive' ? `${t.generatedType}: ${interview.generatedType === 'behavioral' ? t.behavioral : t.technical}.` : language === 'ar' ? 'تمرين تعليمي عام، وليس أسئلة شركة بعينها.' : 'General learning practice, not questions from a specific employer.'}</Text>
       </View>
-      {interview.loading ? <View style={ui.card}><View style={styles.skeletonWide} /><View style={styles.skeletonShort} /><View style={styles.skeletonWide} /></View> : questions.length === 0 ? <View style={ui.card}><Text style={[ui.text, { textAlign }]}>{t.noQuestions}</Text></View> : <View style={styles.questionList}>
-        {questions.map((question, questionIndex) => {
-          const active = selectedQuestion?.id === question.id;
-          return <Pressable key={question.id} accessibilityRole="button" accessibilityState={{ selected: active, disabled: interview.busy }} disabled={interview.busy} onPress={() => { if (!active) updateDraft({ questionId: question.id, answer: '', aiConsent: false }); setSelectedHistory(null); }} style={({ pressed }) => [styles.questionCard, active && styles.questionActive, pressed && ui.pressed]}>
-            <View style={[styles.questionHeader, { flexDirection: rowDirection }]}><Text style={styles.questionNumber}>{questionIndex + 1}</Text><Text style={[styles.questionPrompt, { textAlign }]}>{questionLabel(question)}</Text></View>
-            {active && <><Text style={[styles.conceptLabel, { textAlign }]}>{t.concepts}</Text><View style={[styles.concepts, { flexDirection: rowDirection }]}>{rubricConcepts(question).map((concept, index) => <View key={`${concept}-${index}`} style={styles.conceptPill}><Text style={styles.conceptText}>{concept}</Text></View>)}</View></>}
-          </Pressable>;
-        })}
-      </View>}
+      {interview.loading ? <View style={ui.card}><View style={styles.skeletonWide} /><View style={styles.skeletonShort} /><View style={styles.skeletonWide} /></View> : questions.length === 0 ? <View style={ui.card}><Text style={[ui.text, { textAlign }]}>{t.noQuestions}</Text></View> : selectedQuestion ? <>
+        <View style={styles.currentQuestion}>
+          <View style={[styles.currentQuestionTop, { flexDirection: rowDirection }]}>
+            <Text style={styles.currentQuestionCount}>{t.questionCount} {questions.findIndex(item => item.id === selectedQuestion.id) + 1} / {questions.length}</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: questionPickerOpen }} onPress={() => setQuestionPickerOpen(value => !value)}><Text style={styles.changeQuestion}>{questionPickerOpen ? t.hideQuestions : t.changeQuestion}  {questionPickerOpen ? '⌃' : '⌄'}</Text></Pressable>
+          </View>
+          <Text style={[styles.currentQuestionPrompt, { textAlign }]}>{questionLabel(selectedQuestion)}</Text>
+          <Text style={[styles.conceptLabel, { textAlign }]}>{t.concepts}</Text>
+          <View style={[styles.concepts, { flexDirection: rowDirection }]}>{rubricConcepts(selectedQuestion).map((concept, index) => <View key={`${concept}-${index}`} style={styles.conceptPill}><Text style={styles.conceptText}>{concept}</Text></View>)}</View>
+        </View>
+        {questionPickerOpen ? <View style={styles.questionList}>
+          {questions.map((question, questionIndex) => {
+            const active = selectedQuestion.id === question.id;
+            return <Pressable key={question.id} accessibilityRole="button" accessibilityState={{ selected: active, disabled: interview.busy }} disabled={interview.busy} onPress={() => { if (!active) updateDraft({ questionId: question.id, answer: '', aiConsent: false }); setSelectedHistory(null); setQuestionPickerOpen(false); }} style={({ pressed }) => [styles.questionCard, active && styles.questionActive, pressed && ui.pressed]}>
+              <View style={[styles.questionHeader, { flexDirection: rowDirection }]}><Text style={styles.questionNumber}>{questionIndex + 1}</Text><Text numberOfLines={2} style={[styles.questionPrompt, active && styles.questionPromptActive, { textAlign }]}>{questionLabel(question)}</Text></View>
+            </Pressable>;
+          })}
+        </View> : null}
+      </> : null}
 
       {selectedQuestion && <View style={ui.card}>
         <Text style={[ui.heading, { textAlign }]}>{t.answer}</Text>
-        <Text style={[ui.text, { textAlign }]}>{questionLabel(selectedQuestion)}</Text>
         <TextInput accessibilityLabel={t.answer} accessibilityHint={language === 'ar' ? 'من 10 إلى 6000 حرف' : '10 to 6000 characters'} multiline value={answer} onChangeText={value => updateDraft({ answer: value })} editable={!interview.busy} maxLength={6001} placeholder={t.answerPlaceholder} placeholderTextColor={colors.muted} style={[styles.answerInput, { textAlign, writingDirection: language === 'ar' ? 'rtl' : 'ltr' }]} />
         <Text style={[styles.counter, { textAlign }]}>{answer.trim().length} / 6000 {t.characters}</Text>
         {!interview.signedIn && <View style={styles.guestNotice}><Text style={[styles.body, { textAlign }]}>{t.guest}</Text><Pressable accessibilityRole="button" onPress={openSignIn} style={ui.outline}><Text style={ui.outlineText}>{t.signIn}</Text></Pressable></View>}
@@ -394,11 +407,17 @@ const styles = createAdaptiveStyles(() => ({
   pathSummary: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10 },
   sectionIntro: { gap: 4 },
   questionList: { gap: 10 },
+  currentQuestion: { backgroundColor: colors.contrastPanel, borderRadius: 19, padding: 17, gap: 11 },
+  currentQuestionTop: { alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  currentQuestionCount: { color: colors.contrastAccent, fontSize: 10, lineHeight: 16, fontWeight: '800' },
+  changeQuestion: { color: colors.contrastAccent, fontSize: 12, lineHeight: 18, fontWeight: '700' },
+  currentQuestionPrompt: { color: colors.contrastOnPanel, fontSize: 17, lineHeight: 25, fontWeight: '700' },
   questionCard: { borderRadius: 18, padding: 16, gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  questionActive: { borderColor: colors.primary, backgroundColor: colors.soft },
+  questionActive: { borderColor: colors.contrastPanel, backgroundColor: colors.contrastPanel },
   questionHeader: { alignItems: 'flex-start', gap: 11 },
   questionNumber: { minWidth: 29, height: 29, paddingHorizontal: 5, borderRadius: 10, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', backgroundColor: colors.mint, color: colors.primary, fontSize: 10, fontWeight: '700', lineHeight: 29 },
   questionPrompt: { flex: 1, color: colors.ink, fontSize: 15, lineHeight: 24, fontWeight: '600' },
+  questionPromptActive: { color: colors.contrastOnPanel },
   conceptLabel: { color: colors.muted, fontSize: 12, fontWeight: '600', marginTop: 2 },
   concepts: { flexWrap: 'wrap', gap: 7 },
   conceptPill: { borderRadius: 10, backgroundColor: colors.mint, paddingHorizontal: 10, paddingVertical: 6 },
@@ -425,10 +444,10 @@ const styles = createAdaptiveStyles(() => ({
   localBadge: { backgroundColor: colors.mint },
   aiBadge: { backgroundColor: colors.warningSurface },
   modeText: { fontSize: 10, color: colors.ink, fontWeight: '700' },
-  scoreLine: { alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderColor: colors.border, paddingTop: 11 },
-  scoreLabel: { color: colors.muted, fontSize: 13 },
-  score: { color: colors.primary, fontSize: 26, fontWeight: '700' },
-  scoreUnit: { color: colors.muted, fontSize: 12, fontWeight: '500' },
+  scoreLine: { alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.contrastPanel, borderRadius: 15, padding: 13, marginBottom: 3 },
+  scoreLabel: { color: colors.contrastOnPanel, opacity: 0.86, fontSize: 13 },
+  score: { color: colors.contrastAccent, fontSize: 26, fontWeight: '800' },
+  scoreUnit: { color: colors.contrastOnPanel, opacity: 0.82, fontSize: 12, fontWeight: '500' },
   sectionLabel: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   listItem: { color: colors.muted, fontSize: 13, lineHeight: 21 },
   disclaimer: { color: colors.muted, fontSize: 11, lineHeight: 18, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 9 },

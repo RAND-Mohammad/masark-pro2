@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MasarakIcon } from '../components/masarak-icon';
@@ -11,15 +12,37 @@ import { careerTitles } from '../utils/career-matches';
 import { getSkillGapReport } from '../utils/skill-gap';
 import { displaySkillName } from '../utils/skill-labels';
 import { useAppPreferences } from '../contexts/app-preferences-context';
+import { CoverageRing } from '../components/coverage-ring';
+import { prepareNetworkingConfirmationOnce, setManualSkillSelection } from '../utils/skill-profile';
 
 export default function ReadinessScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const profileState = useSkillProfile();
+  const { ready: profileReady, setProfile } = profileState;
+  const [savingSkillId, setSavingSkillId] = useState('');
+  const [skillUpdateError, setSkillUpdateError] = useState('');
   const personalState = usePersonalProfile();
   const { language } = useAppPreferences();
   const en = language === 'en';
   const text = (ar: string, english: string) => en ? english : ar;
+  useEffect(() => {
+    if (!profileReady) return;
+    let active = true;
+    void prepareNetworkingConfirmationOnce()
+      .then(profile => { if (active && profile) setProfile(profile); })
+      .catch(() => { if (active) setSkillUpdateError(en ? 'Could not prepare skill confirmation.' : 'تعذر تجهيز تأكيد المهارات.'); });
+    return () => { active = false; };
+  }, [profileReady, setProfile, en]);
+
+  const toggleSkill = async (skillId: string, selected: boolean) => {
+    if (savingSkillId) return;
+    setSavingSkillId(skillId);
+    setSkillUpdateError('');
+    try { profileState.setProfile(await setManualSkillSelection(skillId, !selected)); }
+    catch { setSkillUpdateError(text('تعذر حفظ المهارة. حاولي مجددًا.', 'Could not save this skill. Try again.')); }
+    finally { setSavingSkillId(''); }
+  };
   const profile = profileState.profile;
   const personal = personalState.personal;
   const matches = getCareerMatches({
@@ -61,12 +84,9 @@ export default function ReadinessScreen() {
       </View> : null}
 
       {!loading && !error && gap ? <>
-        <View style={styles.hero}>
-          <View style={styles.scoreBadge}>
-            <Text style={styles.score}>{score === null ? '—' : `${score}%`}</Text>
-            <Text style={styles.scoreCaption}>{text('مطابقة / مطلوبة', 'MATCHED / REQUIRED')}</Text>
-          </View>
-          <View style={styles.heroCopy}>
+        <View style={[styles.hero, en && styles.heroLtr]}>
+          <CoverageRing score={score} size={108} contrast label={text('مطابقة / مطلوبة', 'MATCHED / REQUIRED')} />
+          <View style={[styles.heroCopy, en && styles.heroCopyLtr]}>
             <Text style={[styles.heroTitle, en && styles.ltr]}>{score === null ? text('أضيفي مهاراتك', 'Add your skills') : score >= 80 ? text('تقدم قوي', 'Building momentum') : score >= 50 ? text('تقدّم ثابت', 'Building momentum') : text('ابدئي بالأساسيات', 'Build your foundation')}</Text>
             <Text style={[styles.heroText, en && styles.ltr]}>{en ? `${matched.length} matched · ${missing.length} to build · ${total} required role skills` : `${matched.length} مطابقة · ${missing.length} تحتاج إلى تطوير · ${total} مهارات مطلوبة للمسار`}</Text>
           </View>
@@ -74,10 +94,11 @@ export default function ReadinessScreen() {
 
         <View style={ui.card}>
           <Text style={[ui.heading, en && styles.ltr]}>{text('المهارات المطلوبة للمسار', 'Required role skills')}</Text>
-          <View style={styles.skillList}>
-            {matched.map(skill => <View key={skill.skill_id} style={[styles.skillChip, styles.matchedChip]}><Text style={[styles.matchedText, en && styles.ltr]}>✓ {en ? skill.name : displaySkillName(skill.name)}</Text></View>)}
-            {missing.map(skill => <View key={skill.skill_id} style={styles.skillChip}><Text style={[styles.missingText, en && styles.ltr]}>＋ {en ? skill.name : displaySkillName(skill.name)}</Text></View>)}
+          <View style={[styles.skillList, en && styles.skillListLtr]}>
+            {matched.map(skill => <Pressable key={skill.skill_id} accessibilityRole="checkbox" accessibilityState={{ checked: true, disabled: Boolean(savingSkillId) }} disabled={Boolean(savingSkillId)} onPress={() => void toggleSkill(skill.skill_id, true)} style={({ pressed }) => [styles.skillChip, styles.matchedChip, pressed && ui.pressed]}><Text style={[styles.matchedText, en && styles.ltr]}>✓ {en ? skill.name : displaySkillName(skill.name)}</Text></Pressable>)}
+            {missing.map(skill => <Pressable key={skill.skill_id} accessibilityRole="checkbox" accessibilityState={{ checked: false, disabled: Boolean(savingSkillId) }} disabled={Boolean(savingSkillId)} onPress={() => void toggleSkill(skill.skill_id, false)} style={({ pressed }) => [styles.skillChip, pressed && ui.pressed]}><Text style={[styles.missingText, en && styles.ltr]}>＋ {en ? skill.name : displaySkillName(skill.name)}</Text></Pressable>)}
           </View>
+          {skillUpdateError ? <Text accessibilityRole="alert" style={[ui.note, styles.error, en && styles.ltr]}>{skillUpdateError}</Text> : null}
           <Text style={[ui.note, en && styles.ltr]}>{text(`الجاهزية = المهارات المطلوبة الموثقة ÷ إجمالي مهارات المسار المطلوبة × 100.`, 'Readiness = documented required role skills ÷ all required role skills × 100.')}</Text>
         </View>
 
@@ -99,13 +120,13 @@ const styles = createAdaptiveStyles(() => ({
   pageTitle: { color: colors.navy, fontSize: 31, lineHeight: 38, fontWeight: '800', textAlign: 'right' },
   rowLtr: { flexDirection: 'row' },
   hero: { backgroundColor: colors.contrastPanel, borderRadius: 24, padding: 20, gap: 16, flexDirection: 'row-reverse', alignItems: 'center' },
-  scoreBadge: { width: 118, minHeight: 118, borderRadius: 60, borderWidth: 8, borderColor: colors.contrastAccent, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  score: { color: colors.contrastOnPanel, fontSize: 28, fontWeight: '800' },
-  scoreCaption: { color: colors.contrastOnPanel, opacity: 0.78, fontSize: 10, textAlign: 'center', lineHeight: 15 },
+  heroLtr: { flexDirection: 'row' },
   heroCopy: { flex: 1, gap: 8, alignItems: 'flex-end' },
+  heroCopyLtr: { alignItems: 'flex-start' },
   heroTitle: { color: colors.contrastOnPanel, fontSize: 20, fontWeight: '700', textAlign: 'right' },
   heroText: { color: colors.contrastOnPanel, opacity: 0.82, fontSize: 13, lineHeight: 21, textAlign: 'right' },
   skillList: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
+  skillListLtr: { flexDirection: 'row' },
   skillChip: { borderRadius: 13, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.soft, paddingHorizontal: 12, paddingVertical: 9 },
   matchedChip: { borderColor: colors.mint, backgroundColor: colors.mint },
   matchedText: { color: colors.primary, fontSize: 14, fontWeight: '600' },

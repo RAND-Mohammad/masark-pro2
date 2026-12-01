@@ -3,8 +3,8 @@ import { createAdaptiveStyles, ui, colors } from '../constants/design';
 import type { JobMatch } from '../utils/job-matching';
 import { useAppPreferences } from '../contexts/app-preferences-context';
 
-export function JobMatchCard({ match, expanded, selected, busy, onExpand, onChoose, onOpen }: {
-  match: JobMatch; expanded: boolean; selected: boolean; busy: boolean; onExpand: () => void; onChoose: () => void; onOpen: (url: string) => void;
+export function JobMatchCard({ match, expanded, selected, busy, onExpand, onChoose, onOpen, feedback }: {
+  match: JobMatch; expanded: boolean; selected: boolean; busy: boolean; onExpand: () => void; onChoose: () => void; onOpen: (url: string) => void; feedback?: string;
 }) {
   const { job, requirements } = match;
   const { language } = useAppPreferences(); const en = language === 'en';
@@ -35,6 +35,7 @@ export function JobMatchCard({ match, expanded, selected, busy, onExpand, onChoo
     <Text style={[ui.note, en && styles.ltr]}>{t('تاريخ النشر:', 'Posted:')} {job.postedAt ? new Date(job.postedAt).toLocaleDateString(en ? 'en-US' : 'ar-SA', { calendar: 'gregory' }) : t('غير متوفر', 'Unavailable')} · {job.source}</Text>
     {job.attribution ? <Pressable accessibilityRole="link" onPress={() => onOpen(job.attribution!.url)}><Text style={ui.link}>{job.attribution.text}</Text></Pressable> : null}
     <Pressable accessibilityRole="button" disabled={busy} accessibilityState={{ disabled: busy }} style={ui.outline} onPress={onChoose}><Text style={ui.outlineText}>{selected ? t('عرض وتحديث خطة هذه الوظيفة', 'View and update this job plan') : t('استهدف الوظيفة وابنِ خطة للفجوات', 'Set as target and build a gap plan')}</Text></Pressable>
+    {feedback ? <Text accessibilityRole="alert" style={[ui.note, { color: colors.error }, en && styles.ltr]}>{feedback}</Text> : null}
     <Pressable accessibilityRole="link" style={ui.button} onPress={() => onOpen(job.applyUrl)}><Text style={ui.buttonText}>{t('فتح الإعلان والتقديم لدى المصدر', 'Open listing and apply at source')}</Text></Pressable>
   </View>;
 }

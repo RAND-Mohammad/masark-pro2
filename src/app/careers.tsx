@@ -7,6 +7,7 @@ import { CareerCard } from '../components/career-card';
 import { usePersonalProfile } from '../hooks/use-personal-profile';
 import { getCareerMatches } from '../utils/career-matching';
 import { useAppPreferences } from '../contexts/app-preferences-context';
+import { CareerPathSteps } from '../components/career-path-steps';
 
 const separateRoleFamilies: Record<string, string> = {
   'QA Engineer': 'software-testing',
@@ -48,13 +49,15 @@ export default function CareersScreen() {
   return <SafeAreaView edges={['top', 'left', 'right']} style={ui.screen}><ScrollView contentContainerStyle={ui.content}>
     <Text style={[ui.eyebrow, en && styles.ltr]}>{en ? 'CAREER PATHS' : 'مساراتك المهنية'}</Text>
     <Text style={[styles.pageTitle, en && styles.ltr]}>{en ? 'Find a direction that fits.' : 'اكتشفي المسار الأقرب لك.'}</Text>
+    <CareerPathSteps active={1} />
+    <Text style={[ui.text, en && styles.ltr]}>{en ? 'Start with a path, open its details, then compare its skills with your profile.' : 'ابدئي بمسار، ثم افتحي تفاصيله، وبعدها قارني مهاراته بملفك.'}</Text>
     <View style={[styles.infoPanel, en && styles.rowLtr]}>
       <View style={styles.countBadge}><Text style={styles.countText}>{groups.length}</Text></View>
       <Text style={[styles.infoText, en && styles.ltr]}>{en ? 'career paths' : 'مسارًا مهنيًا'}</Text>
     </View>
     {!allReady ? <Text style={[ui.text, en && styles.ltr]}>{en ? 'Loading your profile evidence…' : 'جارٍ جمع أدلة ملفك…'}</Text> : error ? <Text style={[ui.text, en && styles.ltr]}>{error}</Text> : <>
       <Text style={[ui.eyebrow, en && styles.ltr]}>{hasPersonalizedMatches ? en ? 'CLOSEST MATCHES' : 'الأقرب إلى ملفك' : en ? 'EXPLORE CAREER FAMILIES' : 'مسارات تستحق الاستكشاف'}</Text>
-      {visibleGroups.map(group => <CareerCard key={group.familyId} familyId={group.familyId} careers={group.careers} />)}
+      {visibleGroups.map((group, index) => <CareerCard key={group.familyId} familyId={group.familyId} careers={group.careers} featured={index === 0 && hasPersonalizedMatches} />)}
       {hasPersonalizedMatches && groups.length > 3 ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAll }} onPress={() => setShowAll(value => !value)} style={({ pressed }) => [styles.allButton, pressed && ui.pressed]}>
         <Text style={[styles.allButtonText, en && styles.ltr]}>{showAll ? en ? 'Show top matches' : 'عرض المسارات الأقرب فقط' : `${en ? 'View all' : 'عرض جميع المسارات'} (${groups.length})`}</Text>
       </Pressable> : null}

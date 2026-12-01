@@ -42,6 +42,7 @@ export default function MarketScreen() {
       skills: [...skillJobs].map(([name, jobs]) => ({ name, count: jobs.size }))
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 8),
       maximumCategory: Math.max(1, ...counts.map(item => item.count)),
+      maximumSkill: Math.max(1, ...[...skillJobs.values()].map(jobs => jobs.size)),
     };
   }, [market.data]);
 
@@ -84,8 +85,10 @@ export default function MarketScreen() {
         <View style={ui.card}>
           <Text style={[ui.heading, en && styles.ltr]}>{text('المهارات الأكثر تكرارًا', 'Most recurring skills')}</Text>
           <Text style={[ui.note, en && styles.ltr]}>{text('تكرار أسماء المتطلبات التي استطاع النظام استخراجها من الإعلانات، وليس قياسًا شاملًا للطلب.', 'Counts reflect requirements the app could extract from the listings; they are not a complete measure of market demand.')}</Text>
-          {summary.skills.length ? summary.skills.map(item => <View key={item.name} style={styles.listRow}>
-            <Text style={[ui.text, en && styles.ltr]}>{item.name}</Text><Text style={styles.countPill}>{en ? `${item.count} listings` : `${item.count} إعلان`}</Text>
+          {summary.skills.length ? summary.skills.map(item => <View key={item.name} style={styles.skillMetric}>
+            <View style={[styles.metricLabel, en && styles.metricLabelLtr]}><Text style={[ui.text, styles.skillName, en && styles.ltr]}>{item.name}</Text><Text style={styles.metricCount}>{market.data!.jobs.length ? `${Math.round(item.count * 100 / market.data!.jobs.length)}%` : '0%'}</Text></View>
+            <View style={styles.track}><View style={[styles.fill, { width: `${Math.max(5, item.count / summary.maximumSkill * 100)}%` }]} /></View>
+            <Text style={[ui.note, en && styles.ltr]}>{en ? `${item.count} listings in this sample` : `${item.count} إعلانًا في هذه العينة`}</Text>
           </View>) : <Text style={[ui.note, en && styles.ltr]}>{text('لا تتوفر متطلبات قابلة للتجميع في العينة الحالية.', 'No requirements could be grouped in this sample.')}</Text>}
         </View>
 
@@ -114,6 +117,8 @@ const styles = createAdaptiveStyles(() => ({
   errorBox: { borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorSurface, borderRadius: 15, padding: 15, gap: 8 },
   errorText: { color: colors.error, fontSize: 14, lineHeight: 22, textAlign: 'right' },
   metric: { gap: 6 },
+  skillMetric: { gap: 5, paddingVertical: 3 },
+  skillName: { flex: 1 },
   metricLabel: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
   metricCount: { color: colors.primary, fontSize: 15, fontWeight: '700' },
   track: { height: 8, borderRadius: 6, backgroundColor: colors.soft, overflow: 'hidden' },

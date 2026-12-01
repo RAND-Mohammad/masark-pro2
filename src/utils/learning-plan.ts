@@ -2,6 +2,8 @@ import AsyncStorage, { captureDataScope } from './scoped-storage';
 import dataset from '../masarak_dataset.json';
 
 export const LEARNING_PLAN_KEY = 'masarak-learning-plan-v1';
+const NETWORKING_CLEANUP_KEY = 'masarak-learning-plan-networking-cleanup-v1';
+const NETWORKING_SKILL_ID = 'T0571';
 const key = LEARNING_PLAN_KEY;
 const validIds = new Set(dataset.skills.map((item) => item.skill_id));
 const plannedArtifact = /^(cert|experience|project):[a-z0-9-]+(?::[0-9]+)?$/;
@@ -20,6 +22,26 @@ export async function readLearningPlan(): Promise<string[]> {
     throw new Error('Invalid learning plan');
   }
   return [...new Set(parsed.filter(isValidLearningPlanId))];
+}
+
+// Remove the old starter skills once, while preserving Networking and any later additions.
+export function keepNetworkingOnlyOnce(): Promise<string[]> {
+  const scope = captureDataScope();
+  const operation = pending.then(async () => {
+    scope.assertCurrent();
+    if (await AsyncStorage.getItem(NETWORKING_CLEANUP_KEY) === 'done') return readLearningPlan();
+    const current = await readLearningPlan();
+    scope.assertCurrent();
+    if (!current.includes(NETWORKING_SKILL_ID)) return current;
+    const next = [NETWORKING_SKILL_ID];
+    await AsyncStorage.setItem(key, JSON.stringify(next));
+    scope.assertCurrent();
+    await AsyncStorage.setItem(NETWORKING_CLEANUP_KEY, 'done');
+    scope.assertCurrent();
+    return next;
+  });
+  pending = operation.catch(() => undefined);
+  return operation;
 }
 
 export function changeLearningPlan(id: string, add: boolean): Promise<string[]> {

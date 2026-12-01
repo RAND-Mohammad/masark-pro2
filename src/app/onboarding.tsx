@@ -62,7 +62,7 @@ export default function OnboardingScreen() {
 
 const styles = createAdaptiveStyles(() => ({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { width: '100%', maxWidth: 650, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 12, paddingBottom: 26, gap: 20 },
+  content: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 26, gap: 18 },
   topRow: { minHeight: 46, alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   header: { color: colors.navy, fontSize: 18, lineHeight: 26, fontWeight: '700', textAlign: 'right' },
   closeButton: { width: 42, height: 42, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

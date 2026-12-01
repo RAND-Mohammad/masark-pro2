@@ -11,10 +11,11 @@ type Props = {
   actionLabel?: string;
   onAction?: () => void;
   defaultExpanded?: boolean;
+  titleSize?: number;
   children: ReactNode;
 };
 
-export function DisclosureCard({ title, subtitle, summary, status, statusTone = 'neutral', actionLabel, onAction, defaultExpanded = false, children }: Props) {
+export function DisclosureCard({ title, subtitle, summary, status, statusTone = 'neutral', actionLabel, onAction, defaultExpanded = false, titleSize, children }: Props) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const en = !/[\u0600-\u06FF]/.test(`${title} ${subtitle ?? ''} ${summary ?? ''}`);
   const row = en ? { flexDirection: 'row' as const } : undefined;
@@ -32,7 +33,7 @@ export function DisclosureCard({ title, subtitle, summary, status, statusTone = 
       >
         <View style={styles.copy}>
           <View style={[styles.titleRow, row]}>
-            <Text style={[styles.title, textDirection]}>{title}</Text>
+            <Text style={[styles.title, titleSize ? { fontSize: titleSize, lineHeight: titleSize + 7 } : null, textDirection]}>{title}</Text>
             <Text style={[styles.chevron, expanded && styles.chevronOpen]}>{expanded ? '⌃' : '⌄'}</Text>
           </View>
           {subtitle ? <Text style={[styles.subtitle, textDirection]}>{subtitle}</Text> : null}

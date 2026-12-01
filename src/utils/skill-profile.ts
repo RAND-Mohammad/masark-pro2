@@ -18,6 +18,8 @@ export type CvAnalysis = {
 export type CvProfile = CvAnalysis & { reviewed_at: string };
 export type SkillProfile = { version: 3; skill_ids: string[]; manual_skill_ids: string[]; excluded_cv_skill_ids: string[]; cv: CvProfile | null };
 export const SKILL_PROFILE_KEY = 'masarak-skills-v1';
+const NETWORKING_CONFIRMATION_KEY = 'masarak-readiness-networking-confirmation-v1';
+const NETWORKING_SKILL_ID = 'T0571';
 const key = SKILL_PROFILE_KEY;
 const validIds = new Set(dataset.skills.map(item => item.skill_id));
 const uniqueValid = (ids: string[]) => [...new Set(ids.filter(id => validIds.has(id)))];
@@ -96,6 +98,43 @@ function updateProfile(change: (current: SkillProfile) => SkillProfile): Promise
 }
 export function saveManualSkills(ids: string[]) {
   return updateProfile(current => compose(ids, current.cv, current.excluded_cv_skill_ids));
+}
+export function setManualSkillSelection(id: string, selected: boolean) {
+  if (!validIds.has(id)) return Promise.reject(new Error('Unknown skill'));
+  return updateProfile(current => {
+    const manual = selected
+      ? [...current.manual_skill_ids, id]
+      : current.manual_skill_ids.filter(skillId => skillId !== id);
+    const excluded = selected
+      ? current.excluded_cv_skill_ids.filter(skillId => skillId !== id)
+      : cvIds(current.cv).includes(id)
+        ? [...current.excluded_cv_skill_ids, id]
+        : current.excluded_cv_skill_ids;
+    return compose(manual, current.cv, excluded);
+  });
+}
+
+export function prepareNetworkingConfirmationOnce() {
+  const scope = captureDataScope();
+  const operation = pending.then(async () => {
+    scope.assertCurrent();
+    if (await AsyncStorage.getItem(NETWORKING_CONFIRMATION_KEY) === 'done') return readSkillProfile();
+    const current = await readSkillProfile();
+    scope.assertCurrent();
+    if (current?.skill_ids.includes(NETWORKING_SKILL_ID)) {
+      const manual = current.manual_skill_ids.filter(id => id !== NETWORKING_SKILL_ID);
+      const excluded = cvIds(current.cv).includes(NETWORKING_SKILL_ID)
+        ? [...new Set([...current.excluded_cv_skill_ids, NETWORKING_SKILL_ID])]
+        : current.excluded_cv_skill_ids;
+      await AsyncStorage.setItem(key, JSON.stringify(compose(manual, current.cv, excluded)));
+      scope.assertCurrent();
+    }
+    await AsyncStorage.setItem(NETWORKING_CONFIRMATION_KEY, 'done');
+    scope.assertCurrent();
+    return readSkillProfile();
+  });
+  pending = operation.catch(() => undefined);
+  return operation;
 }
 export function saveReviewedCv(analysis: CvAnalysis) {
   if (!isCvAnalysis(analysis)) return Promise.reject(new Error('Invalid analysis'));

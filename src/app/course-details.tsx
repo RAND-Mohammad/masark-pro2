@@ -8,16 +8,68 @@ import { useLearningResources } from '../hooks/use-learning-resources';
 import { displaySkillName } from '../utils/skill-labels';
 import { colors, ui, createAdaptiveStyles} from '../constants/design';
 import { useAppPreferences } from '../contexts/app-preferences-context';
+import { MasarakIcon } from '../components/masarak-icon';
+
+const levelCopy: Record<string, string> = {
+  'مبتدئ': 'Beginner',
+  'متوسط': 'Intermediate',
+  'مبتدئ إلى متوسط': 'Beginner to intermediate',
+  'مبتدئ مع متطلبات Python ورياضيات أساسية': 'Beginner; basic Python and math required',
+  'من مبتدئ إلى متقدم': 'Beginner to advanced',
+};
+const durationCopy: Record<string, string> = {
+  'نحو أسبوعين': 'About 2 weeks',
+  'نحو 3 أسابيع': 'About 3 weeks',
+  'سلسلة من 4 دورات': '4-course series',
+  'أقل من ساعة غالبًا': 'Usually under 1 hour',
+  'نحو ساعة ونصف': 'About 1.5 hours',
+  'مسار تعلم ذاتي': 'Self-paced learning path',
+  'وحدات ذاتية قصيرة وتمارين عملية': 'Short self-paced modules and hands-on exercises',
+  '6 ساعات تقريبًا': 'About 6 hours',
+  'مسارات وتمارين عملية ذاتية': 'Self-paced paths and hands-on exercises',
+  'عدة مسارات تعلم ذاتي': 'Several self-paced learning paths',
+  '22 ساعة تقريبًا': 'About 22 hours',
+  'نحو 56 دقيقة': 'About 56 minutes',
+  'نحو 6 ساعات و38 دقيقة': 'About 6 hours 38 minutes',
+  'نحو 4 ساعات و29 دقيقة': 'About 4 hours 29 minutes',
+};
+const accessCopy: Record<string, string> = {
+  'قد يتطلب اشتراكًا للشهادة؛ تحقّق من خيار التدقيق أو المساعدة المالية': 'A subscription may be required for the certificate; check for audit or financial aid options.',
+  'قد يتطلب اشتراكًا؛ تحقّق من خيارات المنصة الحالية': 'A subscription may be required; check the provider’s current options.',
+  'مجاني بحساب GitHub': 'Free with a GitHub account',
+  'تعلم ذاتي مجاني': 'Free, self-paced',
+  'مجاني مع شارة إتمام بحسب صفحة المزود': 'Free; a completion badge may be available (check the provider page)',
+  'مجاني': 'Free',
+  'تعلم ذاتي مجاني؛ الاختبار المهني منفصل ومدفوع': 'Free, self-paced learning; the professional exam is separate and paid.',
+  'تعلم ذاتي مجاني؛ بعض التمارين قد تحتاج حسابًا أو موارد سحابية': 'Free, self-paced learning; some exercises may require an account or cloud resources.',
+  'تعلم ذاتي مجاني؛ تنفيذ بعض التمارين قد يحتاج بيئة Microsoft': 'Free, self-paced learning; some exercises may require a Microsoft environment.',
+  'المحتوى مجاني؛ التمارين العملية قد تحتاج اشتراك Azure، فلا تنشئ موردًا مدفوعًا دون مراجعة': 'The content is free; hands-on exercises may require Azure. Review costs before creating paid resources.',
+  'قد يتطلب اشتراكًا للشهادة؛ راجع خيار التجربة أو المساعدة المالية قبل الدفع': 'A subscription may be required for the certificate; check trial or financial aid options before paying.',
+};
+
+function localizedProvider(provider: string, en: boolean) {
+  return en ? provider.replace(' على Coursera', ' · Coursera') : provider;
+}
 
 export default function CourseDetailsScreen() {
   useLearningResources();
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string | string[] }>();
-  const resourceId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const params = useLocalSearchParams<{ id?: string | string[]; nextId?: string | string[]; nextNextId?: string | string[]; careerId?: string | string[] }>();
+  const value = (item?: string | string[]) => Array.isArray(item) ? item[0] : item;
+  const resourceId = value(params.id);
+  const nextId = value(params.nextId);
+  const nextNextId = value(params.nextNextId);
+  const careerId = value(params.careerId);
   const resource = learningResources.find(item => item.id === resourceId);
+  const nextResource = learningResources.find(item => item.id === nextId);
   const progress = useLearningProgress();
-  const { language } = useAppPreferences(); const en = language === 'en';
+  const { language } = useAppPreferences();
+  const en = language === 'en';
   const t = (ar: string, english: string) => en ? english : ar;
+  const provider = resource ? localizedProvider(resource.provider, en) : '';
+  const level = resource ? (en ? levelCopy[resource.level] ?? resource.level : resource.level) : '';
+  const duration = resource ? (en ? durationCopy[resource.duration] ?? resource.duration : resource.duration) : '';
+  const access = resource ? (en ? accessCopy[resource.access] ?? resource.access : resource.access) : '';
   const completedAt = resource ? progress.progress[resource.id] : undefined;
   const relatedSkills = resource
     ? resource.skillIds.flatMap(id => {
@@ -26,72 +78,98 @@ export default function CourseDetailsScreen() {
     })
     : [];
 
+  const openResource = (id: string, next?: string, following?: string) => {
+    router.push({
+      pathname: '/course-details',
+      params: { id, nextId: next, nextNextId: following, careerId },
+    } as never);
+  };
+
   return <SafeAreaView edges={['top', 'left', 'right']} style={ui.screen}>
-    <ScrollView contentContainerStyle={ui.content}>
-      <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace('/learning-plan')}>
-        <Text style={[ui.link, en && styles.ltr]}>{t('رجوع', 'Back')}</Text>
-      </Pressable>
+    <ScrollView contentContainerStyle={styles.content}>
       {!resource ? <View style={ui.card}>
         <Text style={[ui.heading, en && styles.ltr]}>{t('لم نعثر على هذا المورد', 'Resource not found')}</Text>
         <Text style={[ui.text, en && styles.ltr]}>{t('قد يكون المورد أُزيل من الكتالوج أو تغيّر رابطه.', 'This resource may have been removed or its link may have changed.')}</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/progress' as never)}><Text style={[ui.link, en && styles.ltr]}>{t('فتح تقدّم التعلم', 'Open learning progress')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace({ pathname: '/roadmap', params: careerId ? { id: careerId } : {} } as never)}><Text style={[ui.link, en && styles.ltr]}>{t('العودة إلى خارطة التعلم', 'Back to roadmap')}</Text></Pressable>
       </View> : <>
-        <Text style={[ui.eyebrow, en && styles.ltr]}>{t('مورد تعلّم', 'LEARNING RESOURCE')}</Text>
+        <View style={[styles.topBar, en && styles.rowLtr]}>
+          <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace({ pathname: '/roadmap', params: careerId ? { id: careerId } : {} } as never)} style={[styles.backButton, en && styles.rowLtr]}>
+            <MasarakIcon name="arrow" size={18} color={colors.ink} />
+            <Text style={[styles.topBarTitle, en && styles.ltr]}>{t('العودة إلى خارطة التعلم', 'Back to learning roadmap')}</Text>
+          </Pressable>
+          <Text style={styles.more}>···</Text>
+        </View>
+
+        <Text style={[ui.eyebrow, en && styles.ltr]}>{t('خطوتك التعليمية التالية', 'YOUR NEXT LEARNING STEP')}</Text>
         <Text style={[ui.title, en && styles.ltr]}>{resource.title}</Text>
-        <Text style={[ui.text, en && styles.ltr]}>{resource.provider}</Text>
+        <Text style={[ui.text, en && styles.ltr]}>{provider} · {level} · {duration}</Text>
 
-        <View style={styles.statusCard}>
-          <Text style={[styles.statusTitle, en && styles.ltr]}>{completedAt ? t('أكملتِ هذا المورد', 'You marked this resource complete') : t('لم يُسجّل كمكتمل بعد', 'Not marked complete yet')}</Text>
-          {completedAt ? <Text style={[styles.meta, en && styles.ltr]}>{t('تاريخ الإكمال:', 'Completed:')} {new Date(completedAt).toLocaleDateString(en ? 'en-US' : 'ar-SA')}</Text> : <Text style={[styles.meta, en && styles.ltr]}>{t('علّميه كمكتمل بعد إنهائه. هذا إقرار منك ولا يثبت امتلاك المهارة.', 'Mark it complete when finished. This is self-reported and does not prove the skill.')}</Text>}
-          <View style={styles.track}><View style={[styles.fill, { width: completedAt ? '100%' : '0%' }]} /></View>
-          <Text style={[styles.meta, en && styles.ltr]}>{completedAt ? (en ? '100% complete' : '100% مسجّل') : (en ? '0% complete' : '0% مسجّل')}</Text>
+        <View style={[styles.courseHero, en && styles.courseHeroLtr]}>
+          <View style={styles.courseIcon}><MasarakIcon name="course" size={27} color={colors.contrastAccent} /></View>
+          <View style={styles.courseHeroCopy}>
+            <Text style={[styles.statusTitle, en && styles.ltr]}>{resource.title}</Text>
+            <Text style={[styles.meta, styles.courseHeroMeta, en && styles.ltr]}>{duration} · {level} · {access}</Text>
+            <View style={styles.track}><View style={[styles.fill, { width: completedAt ? '100%' : '0%' }]} /></View>
+            <Text style={[styles.metaSmall, en && styles.ltr]}>{completedAt ? t('تم تسجيل إكمال المورد', 'Resource marked complete') : t('لم يسجّل كمكتمل بعد', 'Not marked complete yet')}</Text>
+          </View>
         </View>
 
-        <View style={ui.card}>
-          <Text style={[ui.heading, en && styles.ltr]}>{t('تفاصيل المورد', 'Resource details')}</Text>
-          <InfoRow label={t('الجهة', 'Provider')} value={resource.provider} en={en} />
-          <InfoRow label={t('المستوى', 'Level')} value={resource.level} en={en} />
-          <InfoRow label={t('المدة التقديرية', 'Estimated duration')} value={resource.duration} en={en} />
-          <InfoRow label={t('طريقة الوصول', 'Access')} value={resource.access} en={en} />
-          <InfoRow label={t('اللغة', 'Language')} value={resource.language} en={en} />
+        <View style={styles.learningSection}>
+          <Text style={[ui.heading, en && styles.ltr]}>{t('ماذا ستتعلمين؟', 'What you’ll learn')}</Text>
+          {relatedSkills.length ? relatedSkills.map(skill => <View key={skill.id} style={[styles.skillRow, en && styles.skillRowLtr]}><MasarakIcon name="check" size={17} color={colors.primary} /><Text style={[styles.skillName, en && styles.ltr]}>{skill.name}</Text></View>) : <Text style={[ui.note, en && styles.ltr]}>{t('لا توجد مهارات مرتبطة بهذا المورد.', 'No skills are linked to this resource.')}</Text>}
         </View>
 
-        <View style={ui.card}>
-          <Text style={[ui.heading, en && styles.ltr]}>{t('المهارات المرتبطة', 'Related skills')}</Text>
-          {relatedSkills.length ? relatedSkills.map(skill => <View key={skill.id} style={[styles.skillRow, en && styles.skillRowLtr]}><Text style={[styles.skillName, en && styles.ltr]}>{skill.name}</Text><Text style={styles.skillId}>{skill.id}</Text></View>) : <Text style={[ui.note, en && styles.ltr]}>{t('لا توجد مهارات مرتبطة بهذا المورد.', 'No skills are linked to this resource.')}</Text>}
-        </View>
+        {nextResource ? <View style={styles.upNext}>
+          <Text style={[styles.upNextEyebrow, en && styles.ltr]}>{en ? 'UP NEXT · ' + (durationCopy[nextResource.duration] ?? nextResource.duration) : 'التالي · ' + nextResource.duration}</Text>
+          <Pressable accessibilityRole="button" onPress={() => openResource(nextResource.id, nextNextId)} style={styles.upNextMain}>
+            <Text style={[styles.upNextTitle, en && styles.ltr]}>{nextResource.title}</Text>
+            <Text style={[styles.meta, en && styles.ltr]}>{t('افتحي تفاصيل الخطوة التالية', 'Open the next learning step')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(nextResource.url)}>
+            <Text style={[styles.providerLink, en && styles.ltr]}>{t('افتحي المورد التالي لدى الجهة', 'Open next course with provider')} ↗</Text>
+          </Pressable>
+        </View> : null}
+
+        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(resource.url)} style={ui.button}>
+          <Text style={ui.buttonText}>{en ? 'Continue on ' + provider : 'المتابعة على ' + provider}  ↗</Text>
+        </Pressable>
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(completedAt), disabled: !progress.ready || progress.busy }} disabled={!progress.ready || progress.busy} onPress={() => void progress.change(resource.id, !completedAt)} style={[ui.outline, (!progress.ready || progress.busy) && styles.disabled]}>
+          <Text style={ui.outlineText}>{progress.busy ? t('جارٍ الحفظ…', 'Saving…') : completedAt ? t('إلغاء علامة الإكمال', 'Undo completion') : t('وضع علامة كمكتمل', 'Mark complete')}</Text>
+        </Pressable>
 
         {progress.error ? <Pressable accessibilityRole="button" onPress={() => void progress.reload()}><Text style={[styles.error, en && styles.ltr]}>{progress.error} {t('اضغطي لإعادة التحميل.', 'Tap to reload.')}</Text></Pressable> : null}
-        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(resource.url)} style={ui.outline}>
-          <Text style={ui.outlineText}>{t('فتح صفحة المورد الرسمية', 'Open official resource page')}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(completedAt), disabled: !progress.ready || progress.busy }} disabled={!progress.ready || progress.busy} onPress={() => void progress.change(resource.id, !completedAt)} style={[ui.button, (!progress.ready || progress.busy) && styles.disabled]}>
-          <Text style={ui.buttonText}>{progress.busy ? t('جارٍ الحفظ…', 'Saving…') : completedAt ? t('إلغاء علامة الإكمال', 'Undo completion') : t('وضع علامة كمكتمل', 'Mark complete')}</Text>
-        </Pressable>
-        <Text style={[ui.note, en && styles.ltr]}>{t('يُحفظ التقدم على هذا الجهاز، ويُزامن مع حسابك إذا فعّلت الحفظ السحابي. إكمال المورد لا يضيف المهارة إلى ملفك تلقائيًا.', 'Progress is saved on this device and syncs to your account when cloud sync is enabled. Completing a resource does not automatically add a skill to your profile.')}</Text>
+        <Text style={[ui.note, en && styles.ltr]}>{t('إكمال المورد إقرار منك ولا يثبت إتقان المهارة، ولا يضيفها إلى ملفك تلقائيًا.', 'Marking a resource complete is self-reported. It does not prove the skill or add it to your profile automatically.')}</Text>
       </>}
     </ScrollView>
   </SafeAreaView>;
 }
-
-function InfoRow({ label, value, en }: { label: string; value: string; en: boolean }) {
-  return <View style={styles.infoRow}><Text style={[styles.infoValue, en && styles.ltr]}>{value}</Text><Text style={[styles.infoLabel, en && styles.ltr]}>{label}</Text></View>;
-}
-
 const styles = createAdaptiveStyles(() => ({
-  statusCard: { backgroundColor: colors.mint, borderRadius: 20, padding: 20, gap: 9 },
-  statusTitle: { color: colors.ink, fontSize: 18, fontWeight: '700', textAlign: 'right' },
-  meta: { color: colors.muted, fontSize: 13, lineHeight: 21, textAlign: 'right' },
-  track: { height: 9, borderRadius: 8, backgroundColor: colors.border, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: colors.primary, borderRadius: 8 },
-  infoRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 12, gap: 4 },
-  infoValue: { color: colors.ink, fontSize: 15, lineHeight: 23, textAlign: 'right' },
-  infoLabel: { color: colors.muted, fontSize: 12, textAlign: 'right' },
-  skillRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 11, borderRadius: 12, backgroundColor: colors.soft },
-  skillName: { flex: 1, color: colors.ink, fontSize: 14, textAlign: 'right' },
-  skillId: { color: colors.muted, fontSize: 11, writingDirection: 'ltr' },
+  content: { width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 10, paddingBottom: 38, gap: 13 },
+  topBar: { minHeight: 44, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  backButton: { minHeight: 44, flexDirection: 'row-reverse', alignItems: 'center', gap: 9 },
+  topBarTitle: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+  more: { color: colors.muted, fontSize: 24, lineHeight: 28 },
+  courseHero: { minHeight: 128, flexDirection: 'row-reverse', alignItems: 'center', gap: 14, backgroundColor: colors.contrastPanel, borderRadius: 20, padding: 17 },
+  courseHeroLtr: { flexDirection: 'row' },
+  courseIcon: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.08)' },
+  courseHeroCopy: { flex: 1, gap: 7 },
+  statusTitle: { color: colors.contrastOnPanel, fontSize: 16, lineHeight: 23, fontWeight: '700', textAlign: 'right' },
+  meta: { color: colors.muted, fontSize: 12, lineHeight: 19, textAlign: 'right' },
+  courseHeroMeta: { color: colors.contrastOnPanel, opacity: 0.8 },
+  metaSmall: { color: colors.contrastOnPanel, opacity: 0.76, fontSize: 10, lineHeight: 15, textAlign: 'right' },
+  track: { height: 7, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.78)', overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: colors.contrastAccent, borderRadius: 8 },
+  learningSection: { gap: 10 },
+  skillRow: { minHeight: 30, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 },
+  skillRowLtr: { flexDirection: 'row' },
+  skillName: { flex: 1, color: colors.ink, fontSize: 14, lineHeight: 21, textAlign: 'right' },
+  upNext: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 14, gap: 7 },
+  upNextEyebrow: { color: colors.primary, fontSize: 10, lineHeight: 15, fontWeight: '800', textAlign: 'right' },
+  upNextMain: { minHeight: 48, gap: 4, justifyContent: 'center' },
+  upNextTitle: { color: colors.navy, fontSize: 16, lineHeight: 23, fontWeight: '700', textAlign: 'right' },
+  providerLink: { color: colors.primary, fontSize: 13, lineHeight: 20, fontWeight: '700', textAlign: 'right', paddingVertical: 4 },
   error: { color: colors.error, textAlign: 'right', lineHeight: 22 },
   disabled: { opacity: 0.55 },
+  rowLtr: { flexDirection: 'row' },
   ltr: { textAlign: 'left', writingDirection: 'ltr' },
-  skillRowLtr: { flexDirection: 'row' },
 }));

@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { changeLearningPlan, readLearningPlan, addLearningPlanItems } from '../utils/learning-plan';
+import { changeLearningPlan, readLearningPlan, addLearningPlanItems, keepNetworkingOnlyOnce } from '../utils/learning-plan';
 
-export function useLearningPlan() {
+export function useLearningPlan(options: { cleanLegacyNetworkingPlan?: boolean } = {}) {
   const [plan, setPlan] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -14,7 +14,9 @@ export function useLearningPlan() {
     const request = ++revision.current;
     setReady(false);
     try {
-      const saved = await readLearningPlan();
+      const saved = options.cleanLegacyNetworkingPlan
+        ? await keepNetworkingOnlyOnce()
+        : await readLearningPlan();
       if (request === revision.current) {
         setPlan(saved);
         setError('');
@@ -23,7 +25,7 @@ export function useLearningPlan() {
     } catch {
       if (request === revision.current) setError('تعذر تحميل خطة التعلم. حاول مجددًا.');
     }
-  }, []);
+  }, [options.cleanLegacyNetworkingPlan]);
 
   useFocusEffect(useCallback(() => {
     void reload();

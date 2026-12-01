@@ -29,7 +29,7 @@ export default function ProfileSetupScreen() {
 }
 
 const styles = createAdaptiveStyles(() => ({
-  content: { width: '100%', maxWidth: 620, alignSelf: 'center', padding: 22, paddingBottom: 34, gap: 16 },
+  content: { width: '100%', maxWidth: 520, alignSelf: 'center', padding: 20, paddingBottom: 34, gap: 16 },
   topline: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   toplineLtr: { flexDirection: 'row' },
   stepCount: { color: colors.muted, fontSize: 11, textAlign: 'right' },
