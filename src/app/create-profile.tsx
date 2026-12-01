@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, ui } from '../constants/design';
 import { StudentResumePreview } from '../components/student-resume-preview';
@@ -39,18 +39,27 @@ export default function CreateProfileScreen() {
   const [answers, setAnswers] = useState<StudentAnswers>(emptyStudentAnswers);
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<ReturnType<typeof buildStudentProfile> | null>(null);
   const locked = useRef(false);
+  const retryLoad = useRef<() => void>(() => {});
   useFocusEffect(useCallback(() => {
     let active = true;
-    void loadStudentBase().then(value => {
-      if (!active) return;
-      setBase(value); setStep(0); setSaved(null); setError('');
-      const existingNames = [...(value.skills?.cv?.skills.map(s => s.name) ?? []),
-        ...dataset.skills.filter(s => value.skills?.manual_skill_ids.includes(s.skill_id)).map(s => s.name)];
-      setAnswers({ ...answersFromPersonal(value.personal), skills: [...new Set(existingNames)].join('، ') });
-    }).catch(() => { if (active) setError(en ? 'Could not load your current profile. Reopen this page; unreadable data will not be replaced.' : 'تعذر تحميل الملف الحالي. أعد فتح الصفحة؛ لن نستبدل بيانات تعذر قراءتها.'); });
+    const load = () => {
+      setLoading(true);
+      setError('');
+      void loadStudentBase().then(value => {
+        if (!active) return;
+        setBase(value); setStep(0); setSaved(null); setError('');
+        const existingNames = [...(value.skills?.cv?.skills.map(s => s.name) ?? []),
+          ...dataset.skills.filter(s => value.skills?.manual_skill_ids.includes(s.skill_id)).map(s => s.name)];
+        setAnswers({ ...answersFromPersonal(value.personal), skills: [...new Set(existingNames)].join('، ') });
+      }).catch(() => { if (active) setError(en ? 'Could not load your current profile. Try again; unreadable data will not be replaced.' : 'تعذر تحميل الملف الحالي. حاول مجددًا؛ لن نستبدل بيانات تعذر قراءتها.'); })
+        .finally(() => { if (active) setLoading(false); });
+    };
+    retryLoad.current = load;
+    load();
     return () => { active = false; };
   }, [en]));
   function change<K extends keyof StudentAnswers>(key: K, value: StudentAnswers[K]) {
@@ -68,8 +77,17 @@ export default function CreateProfileScreen() {
       <Text style={outline ? ui.outlineText : ui.buttonText}>{label}</Text></Pressable>;
   }
   function next() {
+    const missingEducationFields = [
+      ['institution', en ? 'educational institution' : 'جهة التعليم'],
+      ['degree', en ? 'qualification' : 'المؤهل الدراسي'],
+      ['major', en ? 'major' : 'التخصص'],
+      ['graduation', en ? 'expected graduation year' : 'سنة التخرج المتوقعة'],
+    ] as const;
+    const missing = step === 0 ? missingEducationFields.filter(([key]) => !answers[key].trim()).map(([, label]) => label) : [];
     const problem = step === 0
-      ? validateStudentAnswers({ ...answers, skills: 'validation-only', projects: [], courses: [], experiences: [], interests: '' })
+      ? missing.length
+        ? en ? `Complete these required fields: ${missing.join(', ')}.` : `أكمل الحقول المطلوبة: ${missing.join('، ')}.`
+        : validateStudentAnswers({ ...answers, skills: 'validation-only', projects: [], courses: [], experiences: [], interests: '' })
       : step === 1 ? validateStudentAnswers({ ...answers, projects: [], courses: [], experiences: [] })
       : step === 2 && answers.projects.some(p => !p.name.trim()) ? localize('أضف اسم المشروع أو احذف البند الفارغ.')
           : step === 3 && answers.courses.some(c => !c.name.trim()) ? localize('أضف اسم الدورة أو احذف البند الفارغ.')
@@ -89,11 +107,18 @@ export default function CreateProfileScreen() {
     try { preview = buildStudentProfile(answers, base); } catch { /* Validation message shown below; saving remains disabled. */ }
   }
   return <SafeAreaView edges={['top', 'left', 'right']} style={ui.screen}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.content}>
-    <Text style={[ui.eyebrow, en && ltr]}>{en ? 'No CV or work experience is required to begin' : 'لا تحتاج إلى سيرة أو خبرة عمل لتبدأ'}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={en ? 'Back to CV upload' : 'العودة إلى صفحة السيرة'} onPress={() => router.replace('/upload-cv')} style={[ui.row, { justifyContent: 'flex-start' }]}>
+      <Text style={[ui.link, { paddingVertical: 2 }]}>{en ? '‹' : '›'}</Text>
+      <Text style={[ui.heading, en && ltr]}>{en ? 'Add your CV manually' : 'إضافة السيرة الذاتية يدويًا'}</Text>
+    </Pressable>
+    <Text style={[ui.eyebrow, en && ltr]}>{en ? 'NO FILE UPLOAD NEEDED' : 'لا تحتاج إلى رفع ملف'}</Text>
     <Text style={[ui.title, en && ltr]}>{en ? 'Build your profile with a few answers' : 'أنشئ ملفك بإجابات قصيرة'}</Text>
-    <Text style={[ui.text, en && ltr]}>{en ? 'Create a starter profile from your answers, without AI or file upload. Review everything before saving.' : 'ملف أولي من أجوبتك، دون ذكاء اصطناعي أو رفع ملف. يمكنك تعديل الإجابات قبل اعتمادها.'}</Text>
+    <Text style={[ui.text, en && ltr]}>{en ? 'Add your education, skills, projects, and courses step by step. Nothing is sent to an AI provider.' : 'أدخل تعليمك ومهاراتك ومشاريعك ودوراتك خطوة بخطوة. لن يُرسل أي شيء إلى الذكاء الاصطناعي.'}</Text>
     {error ? <Text accessibilityRole="alert" style={[ui.text, en && ltr, { color: colors.error }]}>{error}</Text> : null}
-    {!base ? <Text style={[ui.note, en && ltr]}>{en ? 'Loading your current profile…' : 'جارٍ تحميل ملفك الحالي…'}</Text> : saved ? <>
+    {loading ? <View style={[ui.row, { justifyContent: 'center' }]}><ActivityIndicator color={colors.primary} /><Text style={[ui.note, en && ltr]}>{en ? 'Loading your profile…' : 'جارٍ تحميل ملفك…'}</Text></View> : !base ? <>
+      <Pressable accessibilityRole="button" onPress={() => retryLoad.current()} style={ui.button}><Text style={ui.buttonText}>{en ? 'Try again' : 'إعادة المحاولة'}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.replace('/upload-cv')} style={ui.outline}><Text style={ui.outlineText}>{en ? 'Back to CV upload' : 'العودة إلى صفحة السيرة'}</Text></Pressable>
+    </> : saved ? <>
       <Text accessibilityRole="alert" style={[ui.heading, en && ltr]}>{en ? 'Your profile was saved on this device' : 'تم حفظ ملفك على هذا الجهاز'}</Text>
       <Text style={[ui.note, en && ltr]}>{en ? 'Check your profile for data sync settings and status.' : 'راجعي «ملفي» لمعرفة إعدادات مزامنة البيانات وحالتها.'}</Text>
     </> : <View style={{ gap: 8 }}>
@@ -106,10 +131,11 @@ export default function CreateProfileScreen() {
     {base && !saved && <View style={ui.card}>
       {step === 0 && <>
         {input(en ? 'Name (optional)' : 'الاسم (اختياري)', answers.name, v => change('name', v))}
-        {input(en ? 'University or educational institution' : 'الجامعة أو جهة التعليم', answers.institution, v => change('institution', v), en ? 'For example: Northfield University' : 'مثال: جامعة الاختبار')}
-        {input(en ? 'Qualification' : 'المؤهل الدراسي', answers.degree, v => change('degree', v), 'Bachelor of Science')}
-        {input(en ? 'Major' : 'التخصص', answers.major, v => change('major', v), 'Computer Science')}
-        {input(en ? 'Expected graduation year' : 'سنة التخرج المتوقعة', answers.graduation, v => change('graduation', v), '2027')}
+        {input(en ? 'University or educational institution *' : 'الجامعة أو جهة التعليم *', answers.institution, v => change('institution', v), en ? 'For example: Northfield University' : 'مثال: جامعة الاختبار')}
+        {input(en ? 'Qualification *' : 'المؤهل الدراسي *', answers.degree, v => change('degree', v), 'Bachelor of Science')}
+        {input(en ? 'Major *' : 'التخصص *', answers.major, v => change('major', v), 'Computer Science')}
+        {input(en ? 'Expected graduation year *' : 'سنة التخرج المتوقعة *', answers.graduation, v => change('graduation', v), '2027')}
+        <Text style={[ui.note, en && ltr]}>{en ? '* Required. Enter the expected graduation year as four digits.' : '* حقل مطلوب. أدخل سنة التخرج المتوقعة بأربعة أرقام.'}</Text>
         <Text style={[ui.note, en && ltr]}>{en ? 'This is your expected year; it does not mean you have graduated.' : 'هذه سنة متوقعة كما أدخلتها؛ لا تعني أنك تخرجت بالفعل.'}</Text>
       </>}
       {step === 1 && <>
@@ -165,3 +191,4 @@ export default function CreateProfileScreen() {
     {button(en ? 'Return to My Profile' : 'العودة إلى ملفي دون حفظ جديد', () => router.push('/profile'), true)}
   </ScrollView></SafeAreaView>;
 }
+
