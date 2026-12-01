@@ -1,4 +1,4 @@
-import { colors, createAdaptiveStyles } from '../constants/design';
+import { colors, createAdaptiveStyles, ui } from '../constants/design';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -18,6 +18,7 @@ import { needsCvReanalysis } from '../utils/cv-parser-version.mjs';
 import { createReanalysisReview, restoreCvReview } from '../utils/cv-reanalysis';
 import { DisclosureCard } from '../components/disclosure-card';
 import { useAppPreferences } from '../contexts/app-preferences-context';
+import { MasarakIcon } from '../components/masarak-icon';
 
 function compactAnalysisWarning(warning: string, en: boolean) {
   if (warning.includes('استُبعدت معلومات')) return en ? 'Some details had insufficient evidence and were excluded. Review the results.' : 'استُبعدت معلومات بلا دليل واضح في السيرة. راجعي النتائج.';
@@ -106,7 +107,7 @@ export default function UploadCvScreen() {
       await getValidatedCvFile(selected);
       scope.assertCurrent();
       const saved = await storeCvFile(selected);
-      setFile(saved.asset); setReview(null); setConsent(false); setConfirmDelete(false); setConfirmReanalysis(false); setHistory(null);
+      setFile(saved.asset); setReview(null); if (file) setConsent(false); setConfirmDelete(false); setConfirmReanalysis(false); setHistory(null);
     } catch (failure) { setError(failure instanceof Error ? failure.message : t('تعذر اختيار الملف.', 'Could not choose a file.')); }
     finally { locked.current = false; setBusy(false); }
   }
@@ -166,14 +167,13 @@ export default function UploadCvScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => router.canGoBack() ? router.back() : router.replace('/home')} style={[styles.backButton, en && styles.row]}>
-          <LocalizedCopy ar="العودة" english="Back" en={en} style={styles.backText} /><Text style={styles.backArrow}>{en ? '→' : '←'}</Text>
-        </Pressable>
-        <View style={styles.hero}>
-          <LocalizedCopy ar="ملفك المهني" english="Your career profile" en={en} style={styles.eyebrow} />
-          <LocalizedCopy ar="تحليل السيرة الذاتية" english="CV analysis" en={en} style={styles.title} />
-          <LocalizedCopy ar="ارفع سيرتك، راجع النتيجة، ثم اعتمدها." english="Upload your CV, review the results, and approve them." en={en} style={styles.intro} />
+        <View style={[styles.topBar, en && styles.row]}>
+          <LocalizedCopy ar="سيرتك الذاتية" english="Your CV" en={en} style={styles.pageTitle} />
+          <Pressable accessibilityRole="button" accessibilityLabel={t('الخصوصية والبيانات', 'Privacy and data')} onPress={() => router.push('/privacy')} hitSlop={10}>
+            <Text style={styles.more}>···</Text>
+          </Pressable>
         </View>
+        <LocalizedCopy ar="ارفع سيرتك لاكتشاف مهاراتك الأساسية." english="Upload your CV to find your starting skills." en={en} style={styles.intro} />
 
         {oldDraft || oldApproved ? <View style={styles.warning} accessibilityRole="alert">
           <LocalizedCopy ar="نتيجة من إصدار سابق تحتاج مراجعة" english="An older result needs review" en={en} style={styles.noticeTitle} />
@@ -187,40 +187,57 @@ export default function UploadCvScreen() {
           {!file ? <LocalizedCopy ar="ملف PDF غير متوفر على هذا الجهاز؛ اختره أولًا. تبقى معلوماتك المعتمدة كما هي." english="The PDF is not available on this device. Choose it again; your approved information will remain unchanged." en={en} style={styles.note} /> : null}
         </View> : null}
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View style={styles.fileIcon}><Text style={styles.fileIconText}>PDF</Text></View>
-            <View style={styles.cardHeaderCopy}>
-              <LocalizedCopy ar={file ? 'ملف السيرة المحفوظ' : 'ابدأ بملف السيرة'} english={file ? 'Saved CV file' : 'Start with your CV'} en={en} style={styles.heading} />
-              <LocalizedCopy ar="PDF نصي بالإنجليزية · حتى 10 ميجابايت" english="English text PDF · up to 10 MB" en={en} style={styles.note} />
-            </View>
-          </View>
-          <Pressable style={[styles.button, busy && styles.disabled]} accessibilityRole="button" disabled={busy || !ready} onPress={() => void pickCv()}>
-            <LocalizedCopy ar={file ? 'اختيار ملف آخر' : 'اختيار السيرة من الملفات'} english={file ? 'Choose another file' : 'Choose a CV file'} en={en} style={styles.buttonText} />
-          </Pressable>
-          {file ? <>
-            <View style={styles.fileMeta}><Text style={styles.fileName}>{file.name}</Text><Text style={styles.fileSize}>{formatCvSize(file.size)}</Text></View>
-            {selection(t('أوافق على إرسال نص السيرة إلى Groq.', 'I agree to send my CV text to Groq.'), consent, () => setConsent(!consent))}
-            <Pressable style={[styles.button, styles.secondaryButton, (!consent || busy) && styles.disabled]} accessibilityRole="button" disabled={!consent || busy} onPress={() => {
-              if (review || savedCv) setConfirmReanalysis(true);
-              else void runAnalysis();
-            }}>
-              <LocalizedCopy ar={analysis || savedCv ? 'إعادة التحليل' : 'تحليل السيرة الذاتية'} english={analysis || savedCv ? 'Reanalyze CV' : 'Analyze CV'} en={en} style={styles.secondaryButtonText} />
-            </Pressable>
-            {confirmReanalysis ? <View style={styles.confirmBox}>
-              <LocalizedCopy ar="سننشئ مراجعة جديدة. معلوماتك المعتمدة لا تتغير حتى تعتمديها؛ راجعي النسخة السابقة لأي تعديل لم يظهر." english="A new review will be created. Approved information will stay unchanged until you approve it; check the previous version for edits that are missing." en={en} style={styles.text} />
-              <Pressable accessibilityRole="button" disabled={busy || !consent} onPress={() => void runAnalysis()}><LocalizedCopy ar="إعادة التحليل مع الحفاظ على تعديلاتي" english="Reanalyze and keep my edits" en={en} style={styles.link} /></Pressable>
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmReanalysis(false)}><LocalizedCopy ar="إلغاء إعادة التحليل" english="Cancel reanalysis" en={en} style={styles.link} /></Pressable>
-            </View> : null}
-            <LocalizedCopy ar="راجع النتيجة قبل اعتمادها. تُحفظ السيرة على هذا الجهاز حتى حذفها." english="Review the result before approving it. Your CV stays on this device until you delete it." en={en} style={styles.note} />
-            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(true)} style={styles.deleteAction}><LocalizedCopy ar="حذف السيرة المحفوظة" english="Delete saved CV" en={en} style={styles.deleteText} /></Pressable>
-            {confirmDelete ? <View style={styles.confirmBox}>
-              <LocalizedCopy ar="هل تريد حذف ملف السيرة والمعلومات والمهارات المستخرجة منه؟ تبقى المعلومات المضافة يدويًا بشكل مستقل والمهارات اليدوية وخطة التعلم." english="Delete the CV and the information and skills extracted from it? Manually added information, manual skills, and your learning plan will remain." en={en} style={styles.text} />
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => void removeCv()}><LocalizedCopy ar="نعم، حذف السيرة" english="Yes, delete the CV" en={en} style={styles.deleteText} /></Pressable>
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(false)}><LocalizedCopy ar="إلغاء" english="Cancel" en={en} style={styles.link} /></Pressable>
-            </View> : null}
-          </> : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={file ? t(`السيرة المختارة ${file.name}`, `Selected CV ${file.name}`) : t('اختيار السيرة الذاتية بصيغة PDF', 'Choose your CV as a PDF')}
+          accessibilityState={{ disabled: busy || !ready }}
+          disabled={busy || !ready}
+          onPress={() => void pickCv()}
+          style={({ pressed }) => [styles.dropZone, file && styles.dropZoneSelected, pressed && ui.pressed]}>
+          <View style={styles.uploadIcon}><MasarakIcon name={file ? 'check' : 'upload'} size={25} /></View>
+          <LocalizedCopy ar={file ? file.name : 'اختاري سيرتك الذاتية'} english={file ? file.name : 'Choose your CV'} en={en} style={styles.dropTitle} />
+          <LocalizedCopy ar={file ? formatCvSize(file.size) : 'PDF فقط · حتى 10 ميجابايت · ملف واحد'} english={file ? formatCvSize(file.size) : 'PDF only · Up to 10 MB · One file'} en={en} style={styles.dropMeta} />
+        </Pressable>
+
+        <Pressable style={[styles.button, en && styles.row, busy && styles.disabled]} accessibilityRole="button" disabled={busy || !ready} onPress={() => void pickCv()}>
+          <LocalizedCopy ar={file ? 'اختيار ملف آخر' : 'استعراض ملفات PDF'} english={file ? 'Choose another file' : 'Browse PDF files'} en={en} style={styles.buttonText} />
+          <MasarakIcon name="upload" size={19} color={colors.onPrimary} />
+        </Pressable>
+
+        <View style={[styles.privacyNote, en && styles.row]}>
+          <MasarakIcon name="shield" size={19} color={colors.primary} />
+          <LocalizedCopy ar="تبقى سيرتك على هذا الجهاز ما لم تفعّلي حفظ نسخة في الحساب. لا تُرسل للتحليل إلا بعد موافقتك. تحكمي بالحفظ أو الحذف من الخصوصية والبيانات." english="Your CV stays on this device unless you enable account storage. It is sent for analysis only with your consent. Manage storage or deletion in Privacy and data." en={en} style={styles.privacyText} />
         </View>
+
+        {selection(t('أوافق على إرسال نص السيرة إلى Groq لتقديم الإرشاد المهني.', 'I agree to send my CV text to Groq for career guidance.'), consent, () => setConsent(!consent))}
+
+        {file ? <>
+          <Pressable style={[styles.button, (!consent || busy) && styles.disabled]} accessibilityRole="button" accessibilityState={{ disabled: !consent || busy }} disabled={!consent || busy} onPress={() => {
+            if (review || savedCv) setConfirmReanalysis(true);
+            else void runAnalysis();
+          }}>
+            <LocalizedCopy ar={analysis || savedCv ? 'إعادة التحليل' : 'تحليل السيرة الذاتية'} english={analysis || savedCv ? 'Reanalyze CV' : 'Analyze CV'} en={en} style={styles.buttonText} />
+          </Pressable>
+          {confirmReanalysis ? <View style={styles.confirmBox}>
+            <LocalizedCopy ar="سننشئ مراجعة جديدة. معلوماتك المعتمدة لا تتغير حتى تعتمديها؛ راجعي النسخة السابقة لأي تعديل لم يظهر." english="A new review will be created. Approved information will stay unchanged until you approve it; check the previous version for edits that are missing." en={en} style={styles.text} />
+            <Pressable accessibilityRole="button" disabled={busy || !consent} onPress={() => void runAnalysis()}><LocalizedCopy ar="إعادة التحليل مع الحفاظ على تعديلاتي" english="Reanalyze and keep my edits" en={en} style={styles.link} /></Pressable>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmReanalysis(false)}><LocalizedCopy ar="إلغاء إعادة التحليل" english="Cancel reanalysis" en={en} style={styles.link} /></Pressable>
+          </View> : null}
+          <LocalizedCopy ar="راجعي النتيجة قبل اعتمادها. تُحفظ السيرة على هذا الجهاز حتى حذفها." english="Review the result before approving it. Your CV stays on this device until you delete it." en={en} style={styles.note} />
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(true)} style={styles.deleteAction}><LocalizedCopy ar="حذف السيرة المحفوظة" english="Delete saved CV" en={en} style={styles.deleteText} /></Pressable>
+          {confirmDelete ? <View style={styles.confirmBox}>
+            <LocalizedCopy ar="هل تريد حذف ملف السيرة والمعلومات والمهارات المستخرجة منه؟ تبقى المعلومات المضافة يدويًا بشكل مستقل والمهارات اليدوية وخطة التعلم." english="Delete the CV and the information and skills extracted from it? Manually added information, manual skills, and your learning plan will remain." en={en} style={styles.text} />
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => void removeCv()}><LocalizedCopy ar="نعم، حذف السيرة" english="Yes, delete the CV" en={en} style={styles.deleteText} /></Pressable>
+            <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(false)}><LocalizedCopy ar="إلغاء" english="Cancel" en={en} style={styles.link} /></Pressable>
+          </View> : null}
+        </> : <Pressable accessibilityRole="button" onPress={() => router.push('/create-profile')} style={({ pressed }) => [styles.manualCard, en && styles.row, pressed && ui.pressed]}>
+          <View style={styles.manualIcon}><MasarakIcon name="skills" size={21} /></View>
+          <View style={styles.manualCopy}>
+            <LocalizedCopy ar="بدون سيرة؟ أضيفي مهاراتك يدويًا" english="No CV? Add skills manually" en={en} style={styles.manualTitle} />
+            <LocalizedCopy ar="ابدئي بنفس الإرشاد دون رفع ملف." english="Get the same guidance without an upload." en={en} style={styles.manualText} />
+          </View>
+          <Text style={styles.manualArrow}>{en ? '›' : '‹'}</Text>
+        </Pressable>}
 
         {!ready ? <View style={styles.loadingCard}><View style={styles.skeletonLine} /><View style={styles.skeletonLineShort} /><LocalizedCopy ar="جارٍ استرجاع سيرتك…" english="Restoring your CV…" en={en} style={styles.note} /></View> : null}
         {busy ? <View style={[styles.progress, en && styles.row]}><ActivityIndicator color={colors.primary} /><Text style={[styles.text, en && styles.ltr]}>{status}</Text></View> : null}
@@ -308,14 +325,17 @@ const styles = createAdaptiveStyles(() => ({
   ltr: { textAlign: 'left', writingDirection: 'ltr' },
   row: { flexDirection: 'row' },
   ltrRow: { flexDirection: 'row' },
-  content: { width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 12, paddingBottom: 64, gap: 18 },
+  content: { width: '100%', maxWidth: 440, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 10, paddingBottom: 64, gap: 10 },
+  topBar: { minHeight: 38, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  pageTitle: { color: colors.navy, fontSize: 17, lineHeight: 24, fontWeight: '700', textAlign: 'right' },
+  more: { color: colors.muted, fontSize: 22, lineHeight: 26, fontWeight: '700', letterSpacing: 1 },
   backButton: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, paddingVertical: 7, paddingHorizontal: 2 },
   backText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
   backArrow: { color: colors.primary, fontSize: 20 },
   hero: { paddingTop: 8, paddingBottom: 8, gap: 9 },
   eyebrow: { color: colors.gold, textAlign: 'right', fontSize: 12, fontWeight: '800' },
   title: { color: colors.ink, fontSize: 29, fontWeight: '800', lineHeight: 40, textAlign: 'right' },
-  intro: { color: colors.muted, fontSize: 16, lineHeight: 27, textAlign: 'right' },
+  intro: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'right', paddingBottom: 1 },
   card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, padding: 18, borderRadius: 20, gap: 15, shadowColor: colors.ink, shadowOpacity: 0.045, shadowRadius: 12, shadowOffset: { width: 0, height: 5 }, elevation: 1 },
   cardHeader: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
   cardHeaderCopy: { flex: 1, gap: 3 },
@@ -324,9 +344,16 @@ const styles = createAdaptiveStyles(() => ({
   heading: { color: colors.ink, fontSize: 19, fontWeight: '700', textAlign: 'right' },
   text: { color: colors.muted, fontSize: 15, lineHeight: 25, textAlign: 'right' },
   note: { color: colors.muted, fontSize: 13, lineHeight: 22, textAlign: 'right' },
-  button: { backgroundColor: colors.primary, borderRadius: 14, minHeight: 50, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center' },
+  dropZone: { minHeight: 210, borderWidth: 1.5, borderColor: colors.primary, borderStyle: 'dashed', borderRadius: 15, backgroundColor: colors.surface, paddingHorizontal: 16, paddingVertical: 18, justifyContent: 'center', alignItems: 'center', gap: 10 },
+  dropZoneSelected: { borderStyle: 'solid', backgroundColor: colors.mint },
+  uploadIcon: { width: 58, height: 58, borderRadius: 18, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center', marginBottom: 1 },
+  dropTitle: { color: colors.navy, fontSize: 17, lineHeight: 23, fontWeight: '700', textAlign: 'center' },
+  dropMeta: { color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' },
+  button: { backgroundColor: colors.primary, borderRadius: 12, minHeight: 54, paddingHorizontal: 16, flexDirection: 'row-reverse', gap: 10, justifyContent: 'center', alignItems: 'center' },
   buttonText: { color: colors.onPrimary, fontSize: 16, fontWeight: '700', textAlign: 'center' },
   disabled: { opacity: 0.48 },
+  privacyNote: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 9, backgroundColor: colors.mint, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12 },
+  privacyText: { color: colors.muted, fontSize: 12, lineHeight: 18, textAlign: 'right', flex: 1 },
   fileMeta: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.soft, gap: 3 },
   fileName: { color: colors.ink, fontSize: 15, lineHeight: 23, textAlign: 'left' },
   fileSize: { color: colors.muted, fontSize: 12, textAlign: 'left' },
@@ -335,6 +362,12 @@ const styles = createAdaptiveStyles(() => ({
   checkboxSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
   checkboxMark: { color: colors.onPrimary, fontSize: 14, fontWeight: '800' },
   consentText: { color: colors.muted, fontSize: 14, lineHeight: 23, textAlign: 'right', flex: 1 },
+  manualCard: { minHeight: 64, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 13, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 11, paddingVertical: 10 },
+  manualIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.mint, alignItems: 'center', justifyContent: 'center' },
+  manualCopy: { flex: 1, gap: 2 },
+  manualTitle: { color: colors.ink, fontSize: 14, lineHeight: 19, fontWeight: '700', textAlign: 'right' },
+  manualText: { color: colors.muted, fontSize: 11, lineHeight: 16, textAlign: 'right' },
+  manualArrow: { color: colors.muted, fontSize: 23, lineHeight: 25 },
   notice: { borderRightWidth: 3, borderRightColor: colors.gold, backgroundColor: colors.warningSurface, padding: 12, gap: 5, borderRadius: 9 },
   noticeTitle: { color: colors.gold, fontSize: 14, fontWeight: '800', textAlign: 'right' },
   link: { color: colors.primary, fontSize: 15, paddingVertical: 6, textAlign: 'right', fontWeight: '700' },
@@ -361,3 +394,4 @@ const styles = createAdaptiveStyles(() => ({
   savedBlock: { gap: 14 },
   savedEntry: { color: colors.muted, backgroundColor: colors.background, borderRadius: 10, padding: 11, fontSize: 14, lineHeight: 23, textAlign: 'right' },
 }));
+
