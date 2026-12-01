@@ -4,6 +4,7 @@ const skillLabels: Record<string, string> = {
   'Software testing': 'كتابة اختبارات آلية للكود',
   'Software development and integration': 'تطوير وربط مكونات التطبيق',
   'Software requirements analysis': 'تحليل متطلبات التطبيق',
+  'Software security': 'أمن البرمجيات',
   'Reporting and documentation': 'توثيق المشروع وشرح العمل',
 };
 

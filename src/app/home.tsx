@@ -12,7 +12,7 @@ import { useLearningProgress } from '../hooks/use-learning-progress';
 import { usePersonalProfile } from '../hooks/use-personal-profile';
 import { useSkillProfile } from '../hooks/use-skill-profile';
 import dataset from '../masarak_dataset.json';
-import { getLearningResources } from '../constants/learning-resources';
+import { getLearningResources, learningResourceTitle } from '../constants/learning-resources';
 import { careerTitles } from '../utils/career-matches';
 import { getCareerMatches } from '../utils/career-matching';
 import { getSkillGapReport } from '../utils/skill-gap';
@@ -73,7 +73,13 @@ export default function HomeScreen() {
     : '';
   const readinessScore = gap?.score ?? null;
 
-  const plannedSkillIds = learning.plan.filter(id => dataset.skills.some(skill => skill.skill_id === id));
+  const careerSkillIds = new Set([
+    ...(gap?.matchedCore ?? []),
+    ...(gap?.missingCore ?? []),
+    ...(gap?.matchedAdditional ?? []),
+    ...(gap?.missingAdditional ?? []),
+  ].map(skill => skill.skill_id));
+  const plannedSkillIds = learning.plan.filter(id => careerSkillIds.has(id) && dataset.skills.some(skill => skill.skill_id === id));
   const suggestedSkillIds = gap?.missingCore.map(skill => skill.skill_id) ?? [];
   const lessonSkills = plannedSkillIds.length ? plannedSkillIds : suggestedSkillIds;
   const lessonResources = [...new Map(lessonSkills.flatMap(id => getLearningResources(id)).map(item => [item.id, item])).values()];
@@ -142,7 +148,7 @@ export default function HomeScreen() {
         <View style={[ui.row, en && styles.rowLtr]}>
           <View style={styles.playIcon}><MasarakIcon name="plan" color={colors.primary} /></View>
           <View style={styles.lessonCopy}>
-            <Text style={[styles.lessonTitle, en && styles.ltr]}>{nextLesson?.title ?? text('اختاري مهارة لتبدئي التعلم', 'Choose a skill to start learning')}</Text>
+            <Text style={[styles.lessonTitle, en && styles.ltr]}>{nextLesson ? learningResourceTitle(nextLesson, en) : text('اختاري مهارة لتبدئي التعلم', 'Choose a skill to start learning')}</Text>
             <Text style={[styles.lessonMeta, en && styles.ltr]}>{nextLesson ? `${en ? nextLesson.provider.replace(' على Coursera', ' · Coursera') : nextLesson.provider} · ${en ? lessonDurationsEn[nextLesson.duration] ?? nextLesson.duration : nextLesson.duration}` : text('تُقترح الموارد بحسب الفجوات أو خطتك', 'Resources follow your skill gaps or plan')}</Text>
           </View>
           <Text style={styles.startLabel}>{text('ابدئي', 'Start')}</Text>

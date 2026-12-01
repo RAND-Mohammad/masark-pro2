@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { learningResources } from '../constants/learning-resources';
+import { learningResources, learningResourceTitle } from '../constants/learning-resources';
 import { useLearningProgress } from '../hooks/use-learning-progress';
 import { useLearningPlan } from '../hooks/use-learning-plan';
 import { useLearningResources } from '../hooks/use-learning-resources';
@@ -59,7 +59,7 @@ export default function LearningProgressScreen() {
         return <Pressable key={resource.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/course-details' as never, params: { id: resource.id } } as never)} style={({ pressed }) => [styles.resource, pressed && styles.pressed]}>
           <View style={[styles.indicator, completedAt && styles.indicatorDone]}><Text style={[styles.indicatorText, completedAt && styles.indicatorTextDone]}>{completedAt ? '✓' : '·'}</Text></View>
           <View style={styles.resourceCopy}>
-            <Text style={styles.resourceTitle}>{resource.title}</Text>
+            <Text style={styles.resourceTitle}>{learningResourceTitle(resource, en)}</Text>
             <Text style={[styles.note, en && styles.ltr]}>{resource.provider} · {resource.duration}</Text>
             <Text style={[styles.status, en && styles.ltr]}>{completedAt ? `${text('مكتمل', 'Complete')} · ${new Date(completedAt).toLocaleDateString(en ? 'en-US' : 'ar-SA')}` : text('لم يُسجّل كمكتمل', 'Not marked complete')}</Text>
           </View>

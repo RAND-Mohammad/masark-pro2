@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { learningResources } from '../constants/learning-resources';
+import { learningResources, learningResourceTitle } from '../constants/learning-resources';
 import dataset from '../masarak_dataset.json';
 import { useLearningProgress } from '../hooks/use-learning-progress';
 import { useLearningResources } from '../hooks/use-learning-resources';
@@ -101,13 +101,13 @@ export default function CourseDetailsScreen() {
         </View>
 
         <Text style={[ui.eyebrow, en && styles.ltr]}>{t('خطوتك التعليمية التالية', 'YOUR NEXT LEARNING STEP')}</Text>
-        <Text style={[ui.title, en && styles.ltr]}>{resource.title}</Text>
+        <Text style={[ui.title, en && styles.ltr]}>{learningResourceTitle(resource, en)}</Text>
         <Text style={[ui.text, en && styles.ltr]}>{provider} · {level} · {duration}</Text>
 
         <View style={[styles.courseHero, en && styles.courseHeroLtr]}>
           <View style={styles.courseIcon}><MasarakIcon name="course" size={27} color={colors.contrastAccent} /></View>
           <View style={styles.courseHeroCopy}>
-            <Text style={[styles.statusTitle, en && styles.ltr]}>{resource.title}</Text>
+            <Text style={[styles.statusTitle, en && styles.ltr]}>{learningResourceTitle(resource, en)}</Text>
             <Text style={[styles.meta, styles.courseHeroMeta, en && styles.ltr]}>{duration} · {level} · {access}</Text>
             <View style={styles.track}><View style={[styles.fill, { width: completedAt ? '100%' : '0%' }]} /></View>
             <Text style={[styles.metaSmall, en && styles.ltr]}>{completedAt ? t('تم تسجيل إكمال المورد', 'Resource marked complete') : t('لم يسجّل كمكتمل بعد', 'Not marked complete yet')}</Text>
@@ -122,7 +122,7 @@ export default function CourseDetailsScreen() {
         {nextResource ? <View style={styles.upNext}>
           <Text style={[styles.upNextEyebrow, en && styles.ltr]}>{en ? 'UP NEXT · ' + (durationCopy[nextResource.duration] ?? nextResource.duration) : 'التالي · ' + nextResource.duration}</Text>
           <Pressable accessibilityRole="button" onPress={() => openResource(nextResource.id, nextNextId)} style={styles.upNextMain}>
-            <Text style={[styles.upNextTitle, en && styles.ltr]}>{nextResource.title}</Text>
+            <Text style={[styles.upNextTitle, en && styles.ltr]}>{learningResourceTitle(nextResource, en)}</Text>
             <Text style={[styles.meta, en && styles.ltr]}>{t('افتحي تفاصيل الخطوة التالية', 'Open the next learning step')}</Text>
           </Pressable>
           <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(nextResource.url)}>

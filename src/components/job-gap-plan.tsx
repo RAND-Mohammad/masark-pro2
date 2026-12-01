@@ -1,6 +1,7 @@
 import { Linking, Pressable, Text, View } from 'react-native';
 import { colors, createAdaptiveStyles, ui } from '../constants/design';
 import { resourcesForJobRequirement } from '../utils/job-learning-plan';
+import { learningResourceTitle } from '../constants/learning-resources';
 import { useLearningResources } from '../hooks/use-learning-resources';
 import { useLearningProgress } from '../hooks/use-learning-progress';
 import type { JobMatch } from '../utils/job-matching';
@@ -27,7 +28,7 @@ export function JobGapPlan({ match }: { match: JobMatch }) {
         <View style={styles.evidence}><Text style={[styles.evidenceLabel, en && styles.ltr]}>{t('المتطلب في الإعلان', 'Listing requirement')}</Text><Text selectable style={[ui.note, en && styles.ltr]}>{requirement.evidence}</Text></View>
         {!resources.length ? <Text style={[ui.note, en && styles.ltr]}>{t('ما عندنا مورد محدد راجعناه لهذه المهارة حاليًا. نحتاج اختيار مصدر مناسب قبل إضافته.', 'There is no reviewed resource for this skill yet. A suitable source needs to be selected before one can be added.')}</Text> : null}
         {resources.map(resource => <View key={resource.id} style={styles.resource}>
-          <Text style={[styles.resourceTitle, en && styles.ltr]}>{resource.title}</Text>
+          <Text style={[styles.resourceTitle, en && styles.ltr]}>{learningResourceTitle(resource, en)}</Text>
           <Text style={[styles.resourceMeta, en && styles.ltr]}>{resource.provider} · {resource.level} · {resource.duration}</Text>
           <Text style={[ui.note, en && styles.ltr]}>{resource.access}</Text>
           <View style={[styles.resourceActions, en && styles.rowLtr]}>

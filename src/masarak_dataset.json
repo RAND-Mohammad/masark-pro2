@@ -7737,7 +7737,7 @@
     },
     {
       "skill_id": "T0766",
-      "name": "Software security best practices planning and implementation",
+      "name": "Software security",
       "description": "Current understanding of best practices regarding system security measures and ability to articulate, plan, implement and manage such practices",
       "type": "technical",
       "ssf_prioritized": false,

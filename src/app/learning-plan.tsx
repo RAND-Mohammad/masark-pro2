@@ -7,7 +7,7 @@ import { useLearningPlan } from '../hooks/use-learning-plan';
 import { useLearningProgress } from '../hooks/use-learning-progress';
 import { useSkillLearningProgress } from '../hooks/use-skill-learning-progress';
 import { getLearningSteps, getLearningStepsEnglish } from '../constants/learning-steps';
-import { getLearningResources } from '../constants/learning-resources';
+import { getLearningResources, learningResourceTitle } from '../constants/learning-resources';
 import { displaySkillName } from '../utils/skill-labels';
 import { DisclosureCard } from '../components/disclosure-card';
 import dataset from '../masarak_dataset.json';
@@ -105,7 +105,7 @@ export default function LearningPlanScreen() {
                     const completed = Boolean(courseProgress.progress[resource.id]);
                     return <View key={resource.id} style={styles.resource}>
                       <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/course-details' as never, params: { id: resource.id } } as never)}>
-                        <Text style={[styles.resourceTitle, en && styles.ltr]}>{resource.title}</Text>
+                        <Text style={[styles.resourceTitle, en && styles.ltr]}>{learningResourceTitle(resource, en)}</Text>
                       </Pressable>
                       <Text style={[styles.resourceMeta, en && styles.ltr]}>{resource.provider} · {resource.level} · {resource.duration}</Text>
                       <Pressable accessibilityRole="link" disabled={skillLearning.busy} onPress={() => void startSession(skill.skill_id, resource.url)} style={[styles.resourceButton, skillLearning.busy && styles.disabled]}>

@@ -25,9 +25,9 @@ const sdaia = { label: 'المعايير المهنية الوطنية للبي�
 
 const templates: Record<string, Template> = {
   software: {
-    coreSkillNames: ['Programming', 'Applications development', 'Software design', 'Software requirements analysis', 'Version control/source code management tools usage', 'Software debugging'],
-    additionalSkillNames: ['Developing APIs', 'Database design', 'Continuous integration and continuous deployment'],
-    certificationIds: ['github-foundations'], experience: 'مشروعان برمجيان مكتملان على الأقل مع مستودع كود واختبارات وتوثيق.',
+    coreSkillNames: ['Programming', 'Software testing', 'Software design', 'Software requirements analysis', 'Version control/source code management tools usage', 'Software security'],
+    additionalSkillNames: ['Developing APIs', 'Continuous integration and continuous deployment', 'Software debugging'],
+    certificationIds: ['github-foundations', 'istqb-ctfl'], experience: 'مشروعان برمجيان مكتملان على الأقل مع مستودع كود واختبارات وتوثيق.',
     projects: ['تطبيق كامل يبدأ من المتطلبات وينتهي بالنشر', 'مساهمة موثقة في مشروع جماعي باستخدام Git'], evidenceKeywords: ['software', 'application', 'تطبيق', 'برمج', 'github'],
   },
   web: {
@@ -309,10 +309,19 @@ function rowFor(pathId: string, name: string, priority: 'core' | 'additional', i
 export function requirementsForCareerPath(id: string) {
   const profile = jobPathRequirementProfile(id);
   if (!profile) return dataset.career_skills.filter(item => item.career_id === id);
-  return [
+  const rows = [
     ...profile.coreSkillNames.map((name, index) => rowFor(id, name, 'core', index)),
     ...profile.additionalSkillNames.map((name, index) => rowFor(id, name, 'additional', index)),
   ];
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  return rows.filter(item => {
+    const normalizedName = item.name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    if (seenIds.has(item.skill_id) || seenNames.has(normalizedName)) return false;
+    seenIds.add(item.skill_id);
+    seenNames.add(normalizedName);
+    return true;
+  });
 }
 
 export function certificationIdsForCareerPath(id: string) {

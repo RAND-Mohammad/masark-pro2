@@ -10,6 +10,15 @@ export type LearningResource = {
   language: string;
 };
 
+export function learningResourceTitle(resource: Pick<LearningResource, 'id' | 'title'>, english: boolean) {
+  if (english) return resource.title;
+  const arabicTitles: Record<string, string> = {
+    'coursera-ibm-intro-software-engineering': 'مقدمة في هندسة البرمجيات',
+  };
+  if (arabicTitles[resource.id]) return arabicTitles[resource.id];
+  return resource.title;
+}
+
 // Curated from the providers' official pages. Prices and availability may change,
 // so the UI describes access conservatively instead of promising a free certificate.
 export const learningResources: LearningResource[] = [
@@ -33,6 +42,17 @@ export const learningResources: LearningResource[] = [
     level: 'متوسط',
     duration: 'نحو 3 أسابيع',
     access: 'قد يتطلب اشتراكًا للشهادة؛ تحقّق من خيار التدقيق أو المساعدة المالية',
+    language: 'الإنجليزية',
+  },
+  {
+    id: 'openssf-developing-secure-software',
+    title: 'Developing Secure Software (LFD121)',
+    provider: 'OpenSSF · Linux Foundation',
+    url: 'https://training.linuxfoundation.org/training/developing-secure-software-lfd121/',
+    skillIds: ['T0766'],
+    level: 'مبتدئ',
+    duration: 'نحو 14–18 ساعة',
+    access: 'المحتوى والاختبار وشهادة الإتمام مجانية بحسب OpenSSF؛ تحقّق من شروط التسجيل الحالية',
     language: 'الإنجليزية',
   },
   {

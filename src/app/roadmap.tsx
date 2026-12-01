@@ -7,7 +7,7 @@ import { colors, createAdaptiveStyles, ui } from '../constants/design';
 import { useAppPreferences } from '../contexts/app-preferences-context';
 import { jobPathById, jobPaths } from '../constants/job-paths';
 import { requirementsForCareerPath } from '../constants/job-path-requirements';
-import { getLearningResources } from '../constants/learning-resources';
+import { getLearningResources, learningResourceTitle } from '../constants/learning-resources';
 import { getLearningSteps, getLearningStepsEnglish } from '../constants/learning-steps';
 import dataset from '../masarak_dataset.json';
 import { useLearningPlan } from '../hooks/use-learning-plan';
@@ -99,10 +99,15 @@ export default function RoadmapScreen() {
           const completed = Boolean(resource && progress.progress[resource.id]);
           const isNext = index === nextSkillIndex;
           const skillName = en ? skill.name : displaySkillName(skill.name);
+          const cardTitle = skill.skill_id === 'T0644' && resource?.id === 'coursera-ibm-intro-software-engineering'
+            ? learningResourceTitle(resource, en)
+            : skillName;
           const status = completed ? t('مكتمل المورد', 'Resource complete') : isNext ? t('الخطوة التالية', 'Next step') : t('لم يبدأ', 'Not started');
-          return <DisclosureCard key={skill.skill_id} title={skillName} subtitle={t('مهارة أساسية', 'Core skill')} summary={`${status}${learning.plan.includes(skill.skill_id) ? ` · ${t('مضافة إلى خطتك', 'In your plan')}` : ''}`} status={`${completed ? '✓ ' : ''}${String(index + 1).padStart(2, '0')}`} statusTone={completed ? 'success' : 'neutral'} defaultExpanded={false}>
+          return <DisclosureCard key={skill.skill_id} title={cardTitle} subtitle={t('مهارة أساسية', 'Core skill')} summary={`${status}${learning.plan.includes(skill.skill_id) ? ` · ${t('مضافة إلى خطتك', 'In your plan')}` : ''}`} status={`${completed ? '✓ ' : ''}${String(index + 1).padStart(2, '0')}`} statusTone={completed ? 'success' : 'neutral'} defaultExpanded={false}>
               <View style={styles.skillDetails}>
-                <Text style={[styles.skillDescription, en && styles.ltr]}>{skillData?.description ?? t('مهارة أساسية مرتبطة بالمسار.', 'A core skill for this career path.')}</Text>
+                <Text style={[styles.skillDescription, en && styles.ltr]}>{skill.skill_id === 'T0644'
+                  ? t('أساسيات كتابة البرامج وفهم مبادئ هندسة البرمجيات لبناء تطبيقات قابلة للاختبار والتطوير.', 'Apply programming fundamentals and software engineering principles to build software that can be tested and improved.')
+                  : skillData?.description ?? t('مهارة أساسية مرتبطة بالمسار.', 'A core skill for this career path.')}</Text>
                 <Text style={[styles.detailHeading, en && styles.ltr]}>{t('خطوات التعلم', 'Learning steps')}</Text>
                 {(en ? getLearningStepsEnglish(skill.name) : getLearningSteps(skill.name)).map((step, stepIndex) => <View key={stepIndex} style={[styles.stepRow, en && styles.rowLtr]}>
                   <Text style={styles.stepIndex}>{stepIndex + 1}</Text>
@@ -129,7 +134,7 @@ export default function RoadmapScreen() {
           if (nextResource) router.push({ pathname: '/course-details', params: { id: nextResource.id, nextId: skillResources[nextSkillIndex + 1]?.id, nextNextId: skillResources[nextSkillIndex + 2]?.id, careerId: career?.id } } as never);
           else router.push('/learning-plan' as never);
         }}>
-          <Text style={styles.continueButtonText}>{nextResource ? `${t('متابعة التعلم', 'Continue learning')} · ${nextResource.title}` : t('مراجعة خطة التعلم', 'Review learning plan')}  →</Text>
+          <Text style={styles.continueButtonText}>{nextResource ? `${t('متابعة التعلم', 'Continue learning')} · ${learningResourceTitle(nextResource, en)}` : t('مراجعة خطة التعلم', 'Review learning plan')}  →</Text>
         </Pressable>
       </> : <View style={ui.card}>
         <Text style={[ui.heading, en && styles.ltr]}>{t('لم نتمكن من تكوين خارطة لهذا المسار', 'Could not build a roadmap for this path')}</Text>
