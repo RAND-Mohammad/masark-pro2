@@ -5,8 +5,8 @@ export function authErrorMessage(error: unknown, language: AuthLanguage = 'ar'):
   const messages: Record<string, { ar: string; en: string }> = {
     invalid_credentials: { ar: 'البريد أو كلمة المرور غير صحيحة.', en: 'The email or password is incorrect.' },
     email_not_confirmed: { ar: 'أكد بريدك الإلكتروني أولًا، ثم سجّل الدخول.', en: 'Confirm your email before signing in.' },
-    user_already_exists: { ar: 'البريد مسجل مسبقًا. جرّب تسجيل الدخول أو استعادة كلمة المرور.', en: 'This email is already registered. Sign in or reset your password.' },
-    email_exists: { ar: 'البريد مسجل مسبقًا. جرّب تسجيل الدخول.', en: 'This email is already registered. Try signing in.' },
+    user_already_exists: { ar: 'هذا البريد مرتبط بحساب بالفعل. سجّل الدخول أو اختر «نسيت كلمة المرور».', en: 'An account already uses this email. Sign in or choose “Forgot password?”.' },
+    email_exists: { ar: 'هذا البريد مرتبط بحساب بالفعل. سجّل الدخول أو اختر «نسيت كلمة المرور».', en: 'An account already uses this email. Sign in or choose “Forgot password?”.' },
     weak_password: { ar: 'كلمة المرور ضعيفة. اختر كلمة أطول ومتنوعة.', en: 'This password is too weak. Choose a longer, stronger password.' },
     validation_failed: { ar: 'راجع البريد وكلمة المرور وحاول مجددًا.', en: 'Check the email and password, then try again.' },
     over_email_send_rate_limit: { ar: 'وصل البريد لحد الإرسال. انتظر قليلًا قبل المحاولة مجددًا.', en: 'Email sending has reached its limit. Wait before trying again.' },

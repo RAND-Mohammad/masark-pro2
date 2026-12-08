@@ -20,6 +20,27 @@ type Palette = typeof palettes.light;
 let activeScheme: DesignScheme = 'light';
 
 export function setDesignScheme(scheme: DesignScheme) { activeScheme = scheme; }
+
+// Screens are written right-to-left for Arabic. In English the same styles are mirrored:
+// right-aligned text becomes left-aligned and reversed rows run left to right.
+export type DesignDirection = 'rtl' | 'ltr';
+let activeDirection: DesignDirection = 'rtl';
+export function setDesignDirection(direction: DesignDirection) { activeDirection = direction; }
+export function getDesignDirection() { return activeDirection; }
+// Styles named for one language (…En, …Ltr, …Rtl, …English) are already written for it and stay as they are.
+const languageSpecific = /(En|Ltr|Rtl|English|Arabic)$|^(ltr|rtl)$/;
+export function mirrorForLtr<T>(styles: T): T {
+  const mirrored: Record<string, object> = {};
+  for (const [key, style] of Object.entries(styles as Record<string, object>)) {
+    if (languageSpecific.test(key)) { mirrored[key] = style; continue; }
+    const next: Record<string, unknown> = { ...style };
+    if (next.textAlign === 'right') next.textAlign = 'left';
+    if (next.writingDirection === 'rtl') next.writingDirection = 'ltr';
+    if (next.flexDirection === 'row-reverse') next.flexDirection = 'row';
+    mirrored[key] = next;
+  }
+  return mirrored as T;
+}
 export function getDesignScheme() { return activeScheme; }
 
 export const colors = new Proxy({} as Palette, {
@@ -30,11 +51,11 @@ export const colors = new Proxy({} as Palette, {
 
 type AdaptiveStyleMap<T> = { [K in keyof T]: ViewStyle | TextStyle | ImageStyle };
 export function createAdaptiveStyles<T extends AdaptiveStyleMap<T>>(factory: () => T): T {
-  const cache: Partial<Record<DesignScheme, T>> = {};
+  const cache: Partial<Record<`${DesignScheme}-${DesignDirection}`, T>> = {};
   return new Proxy({} as T, {
     get: (_target, key: string | symbol) => {
-      const scheme = activeScheme;
-      const styles = cache[scheme] ?? (cache[scheme] = StyleSheet.create(factory()) as T);
+      const variant = `${activeScheme}-${activeDirection}` as const;
+      const styles = cache[variant] ?? (cache[variant] = StyleSheet.create(activeDirection === 'ltr' ? mirrorForLtr(factory()) : factory()) as T);
       return Reflect.get(styles, key);
     },
   });

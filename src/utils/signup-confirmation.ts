@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const SIGNUP_CODE_LENGTH = 6;
-export const SIGNUP_RESEND_DELAY_MS = 60_000;
+export const SIGNUP_RESEND_DELAY_MS = 120_000;
 
 export function normalizeSignupCode(value: string): string {
   return value.replace(/[٠-٩۰-۹]/g, character => {

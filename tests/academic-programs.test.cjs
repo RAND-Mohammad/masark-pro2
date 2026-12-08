@@ -12,7 +12,8 @@ const jobPaths = moduleFrom('src/constants/job-paths.ts', name => name === './ac
 const certifications = moduleFrom('src/constants/professional-certifications.ts').professionalCertifications;
 const dataset = JSON.parse(fs.readFileSync(path.join(root, 'src/masarak_dataset.json'), 'utf8'));
 const jobPathModule = { ...moduleFrom('src/constants/job-paths.ts', name => name === './academic-programs' ? academic : require(name)) };
-const requirements = moduleFrom('src/constants/job-path-requirements.ts', name => name.endsWith('masarak_dataset.json') ? dataset : name === './job-paths' ? jobPathModule : require(name));
+const requirementsEn = moduleFrom('src/constants/job-path-requirements.en.ts');
+const requirements = moduleFrom('src/constants/job-path-requirements.ts', name => name.endsWith('masarak_dataset.json') ? dataset : name === './job-paths' ? jobPathModule : name === './job-path-requirements.en' ? requirementsEn : require(name));
 test('the guide contains the eight requested computing majors', () => {
   assert.deepEqual(Array.from(programs, item => item.englishTitle), ['Computer Science', 'Information Technology', 'Information Systems', 'Software Engineering', 'Computer Engineering', 'Cybersecurity', 'Artificial Intelligence', 'Data Science']);
 });

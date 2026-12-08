@@ -74,6 +74,12 @@ export default function AccountScreen() {
       if (signup) {
         const result = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password, options: { data: { display_name: name.trim() } } });
         if (result.error) throw result.error;
+        // Supabase masks already-confirmed email addresses with a user that has no identities.
+        if (result.data.user && Array.isArray(result.data.user.identities) && result.data.user.identities.length === 0) {
+          setPassword('');
+          setError(authErrorMessage({ code: 'user_already_exists' }, language));
+          return;
+        }
         setPassword('');
         if (result.data.session) auth.completeLogin(loginDestination);
         else {
@@ -124,7 +130,7 @@ export default function AccountScreen() {
     <View style={styles.logo}><MasarakBrand large /></View>
     <Text style={[ui.title, en && styles.ltr]}>{verification ? en ? 'Confirm your email.' : 'أكد بريدك الإلكتروني.' : signup ? en ? 'Start your journey.' : 'ابدأ رحلتك معنا.' : en ? 'Welcome back.' : 'أهلًا بعودتك.'}</Text>
     <Text style={[ui.text, en && styles.ltr]}>{verification ? email.trim() : signup ? en ? 'Create your account and start your path.' : 'أنشئ حسابك وابدأ مسارك.' : en ? 'Sign in to your Masarak account.' : 'سجّل الدخول إلى حسابك في مسارك.'}</Text>
-    {!auth.configured && <Text style={styles.error}>{en ? 'Account services are unavailable right now. You can continue without an account.' : 'تسجيل الحسابات غير متاح حاليًا. يمكنك المتابعة دون حساب.'}</Text>}
+    {!auth.configured && <Text style={styles.error}>{en ? 'Account services are unavailable right now. Please try again later.' : 'خدمة الحسابات غير متاحة حاليًا. حاولي مرة أخرى لاحقًا.'}</Text>}
     {auth.session && adminCheckStatus === 'checking' ? <View style={styles.notice}><Text style={[ui.text, en && styles.ltr]}>{en ? 'Signed in. Checking admin access…' : 'تم تسجيل الدخول. جارٍ التحقق من صلاحية لوحة الإدارة…'}</Text></View> : null}
     {auth.session && adminCheckStatus === 'unavailable' ? <View style={styles.notice}>
       <Text style={[ui.text, en && styles.ltr]}>{en ? 'You are signed in, but we could not verify your account access. Check your connection and try again.' : 'تم تسجيل الدخول، لكن تعذر التحقق من صلاحية الحساب. تحققي من الاتصال ثم أعيدي المحاولة.'}</Text>
@@ -150,7 +156,6 @@ export default function AccountScreen() {
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
     </View>
     <Text style={[ui.note, en && styles.ltr]}>{en ? 'Manage your profile and data from Settings.' : 'يمكنك إدارة ملفك وبياناتك من الإعدادات.'}</Text>
-    <Pressable accessibilityRole="button" disabled={busy} style={ui.outline} onPress={() => router.replace('/home')}><Text style={ui.outlineText}>{en ? 'Continue as guest' : 'متابعة دون حساب'}</Text></Pressable>
     {!verification && <Pressable accessibilityRole="button" disabled={busy} onPress={switchMode}><Text style={styles.switch}>{signup ? en ? 'Already have an account? Sign in' : 'لديك حساب؟ تسجيل الدخول' : en ? 'New to Masarak? Create an account' : 'جديد في مسارك؟ إنشاء حساب'}</Text></Pressable>}
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }

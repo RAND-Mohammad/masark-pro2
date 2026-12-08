@@ -1,4 +1,10 @@
-export type InterviewQuestion = { id: string; careerId: string; prompt: string; concepts: string[]; type?: 'technical' | 'behavioral'; source?: 'curated-practice' | 'groq-adaptive' };
+export type InterviewQuestion = { id: string; careerId: string; prompt: string; concepts: string[]; type?: 'technical' | 'behavioral'; skill?: string; source?: 'curated-practice' | 'groq-adaptive' };
 export const interviewCareerIds: string[];
-export function interviewQuestions(careerId: string, language?: 'ar' | 'en'): InterviewQuestion[];
+export const interviewRoleIds: string[];
+export const interviewBehavioralKeys: string[];
+export function interviewRoleCareer(role: string): string | null;
+export function interviewRoleLabel(role: string, language?: 'ar' | 'en'): string | null;
+export function interviewRoleFocus(role: string): string[];
+export function interviewQuestions(careerId: string, language?: 'ar' | 'en', role?: string | null): InterviewQuestion[];
+export function interviewQuestion(careerId: string, questionId: string, language?: 'ar' | 'en'): InterviewQuestion | null;
 export function interviewRubric(careerId: string, questionId: string): string[][] | null;

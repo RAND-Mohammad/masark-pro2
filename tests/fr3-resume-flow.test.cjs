@@ -17,9 +17,14 @@ const click = (h, label) => h.act(nodes => {
   assert.ok(node && !node.props.disabled, label);
   node.props.onPress();
 });
-const count = (h, label) => {
-  const number = h.nodes().find(n => n.type === 'Text' && n.props.accessibilityLabel === `عدد ${label}`);
-  return number === undefined ? undefined : Number(Array.isArray(number.props.children) ? number.props.children.join('') : number.props.children);
+// Counted facts per section, as the review screen saves them after every edit (the tabs show all rows).
+const sectionKeys = { 'المهارات': 'skills', 'المشاريع': 'projects', 'الدورات': 'courses', 'الشهادات': 'certificates', 'التعليم': 'education', 'الخبرات': 'experiences' };
+const count = (h, label, memory) => {
+  if (!h.nodes().some(n => n.type === 'Pressable' && n.props.accessibilityRole === 'tab' && n.props.accessibilityLabel?.startsWith(`${label}،`))) return undefined;
+  const raw = memory.get('masarak-saved-cv-v1');
+  const review = raw ? JSON.parse(raw).review : null;
+  if (!review) return undefined;
+  return h.module('../utils/cv-review').cvReviewCounts(review)[sectionKeys[label]];
 };
 
 for (const language of ['en', 'ar', 'wrapped-skills']) {
@@ -87,14 +92,14 @@ for (const language of ['en', 'ar', 'wrapped-skills']) {
     assert.ok(h.text().includes('fictional.pdf'), h.text());
     await h.press('أوافق على إرسال نص السيرة إلى Groq.');
     await h.press('تحليل السيرة الذاتية');
-    await waitFor(h, () => count(h, 'المهارات') !== undefined);
+    await waitFor(h, () => count(h, 'المهارات', memory) !== undefined);
     assert.deepEqual(statuses, [200]);
     assert.deepEqual(authRequests, ['Bearer test-only-session']);
     if (language === 'wrapped-skills') {
       const actualNames = ui => ui.nodes().filter(node => node.type === 'TextInput'
         && node.props.accessibilityLabel === 'المهارة').map(node => node.props.value);
       assert.equal(providerCalls, 1);
-      assert.equal(count(h, 'المهارات'), 15);
+      assert.equal(count(h, 'المهارات', memory), 15);
       assert.deepEqual([...actualNames(h)].sort(), [...expectedSkills].sort());
       await h.press('اعتماد المعلومات وحفظها');
       const approved = JSON.parse(memory.get('masarak-skills-v1')).cv;
@@ -107,13 +112,15 @@ for (const language of ['en', 'ar', 'wrapped-skills']) {
       const reopened = harness('src/app/upload-cv.tsx', options);
       t.after(reopened.dispose);
       await reopened.flush();
-      assert.equal(count(reopened, 'المهارات'), 15);
+      // An approved CV reopens on its summary; the review opens from «مراجعة المعلومات».
+      await reopened.press('مراجعة المعلومات');
+      assert.equal(count(reopened, 'المهارات', memory), 15);
       assert.deepEqual([...actualNames(reopened)].sort(), [...expectedSkills].sort());
       assert.deepEqual(statuses, [200]);
       assert.equal(providerCalls, 1, 'reopen must not re-analyze or contact a provider');
       return;
     }
-    for (const [label, total] of [['المهارات', 9], ['المشاريع', 3], ['الدورات', 5], ['الشهادات', 2], ['التعليم', 1], ['الخبرات', 2]]) assert.equal(count(h, label), total, label);
+    for (const [label, total] of [['المهارات', 9], ['المشاريع', 3], ['الدورات', 5], ['الشهادات', 2], ['التعليم', 1], ['الخبرات', 2]]) assert.equal(count(h, label, memory), total, label);
     assert.ok(h.text().includes('مستنتج'));
     await h.act(nodes => {
       const section = nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel?.startsWith('الخبرات'));
@@ -152,8 +159,8 @@ for (const language of ['en', 'ar', 'wrapped-skills']) {
     await h.fill('اسم المشروع', corrected);
     await click(h, `تغيير قسم ${corrected}`);
     await click(h, `نقل ${corrected} إلى الدورات`);
-    assert.equal(count(h, 'المشاريع'), 2);
-    assert.equal(count(h, 'الدورات'), 6);
+    assert.equal(count(h, 'المشاريع', memory), 2);
+    assert.equal(count(h, 'الدورات', memory), 6);
     await h.act(nodes => {
       const section = nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel?.startsWith('الدورات'));
       if (section && !section.props.accessibilityState?.expanded) section.props.onPress();
@@ -164,25 +171,26 @@ for (const language of ['en', 'ar', 'wrapped-skills']) {
     });
     await click(h, `تغيير قسم ${corrected}`);
     await click(h, `نقل ${corrected} إلى المشاريع`);
-    assert.equal(count(h, 'المشاريع'), 3);
-    assert.equal(count(h, 'الدورات'), 5);
+    assert.equal(count(h, 'المشاريع', memory), 3);
+    assert.equal(count(h, 'الدورات', memory), 5);
     await h.act(nodes => {
       const section = nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel?.startsWith('المهارات'));
       if (section && !section.props.accessibilityState?.expanded) section.props.onPress();
     });
     await click(h, 'استبعاد Python');
-    assert.equal(count(h, 'المهارات'), 8);
+    assert.equal(count(h, 'المهارات', memory), 8);
     await click(h, 'اعتماد Python');
-    assert.equal(count(h, 'المهارات'), 9);
+    assert.equal(count(h, 'المهارات', memory), 9);
     await click(h, 'استبعاد Python');
 
+    await h.act(nodes => nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel?.startsWith('المشاريع')).props.onPress()); // Each section is a tab now.
     await click(h, 'إضافة إلى المشاريع');
-    assert.equal(count(h, 'المشاريع'), 3); // Empty manual items are not facts.
+    assert.equal(count(h, 'المشاريع', memory), 3); // Empty manual items are not facts.
     await h.act(nodes => nodes.filter(n => n.type === 'TextInput' && n.props.accessibilityLabel === 'اسم المشروع').at(-1).props.onChangeText('Manual Example'));
-    assert.equal(count(h, 'المشاريع'), 4);
+    assert.equal(count(h, 'المشاريع', memory), 4);
     assert.ok(h.text().includes('ليست مستخرجة'));
     await click(h, 'استبعاد Manual Example');
-    assert.equal(count(h, 'المشاريع'), 3);
+    assert.equal(count(h, 'المشاريع', memory), 3);
     await h.press('اعتماد المعلومات وحفظها');
     await waitFor(h, () => h.routes.includes('/home'));
     const approved = JSON.parse(memory.get('masarak-skills-v1')).cv;
@@ -210,9 +218,11 @@ for (const language of ['en', 'ar', 'wrapped-skills']) {
     const reopened = harness('src/app/upload-cv.tsx', options);
     t.after(reopened.dispose);
     await reopened.flush();
-    assert.equal(count(reopened, 'المهارات'), 8);
-    assert.equal(count(reopened, 'المشاريع'), 3);
-    assert.equal(count(reopened, 'الدورات'), 5);
+    // An approved CV reopens on its summary; the review opens from «مراجعة المعلومات».
+    await reopened.press('مراجعة المعلومات');
+    assert.equal(count(reopened, 'المهارات', memory), 8);
+    assert.equal(count(reopened, 'المشاريع', memory), 3);
+    assert.equal(count(reopened, 'الدورات', memory), 5);
     await reopened.act(nodes => {
       const section = nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel?.startsWith('المشاريع'));
       if (section && !section.props.accessibilityState?.expanded) section.props.onPress();

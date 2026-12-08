@@ -132,20 +132,20 @@ test('incorrect code leaves verification open with an error; retry succeeds', as
 test('resending cannot happen early and restarts the cooldown after success', async () => {
   const h = harness();
   await signup(h);
-  const early = h.button('إعادة إرسال الرمز بعد 60 ثانية');
+  const early = h.button('إعادة إرسال الرمز بعد 120 ثانية');
   assert.equal(early.props.disabled, true);
   early.props.onPress();
   await new Promise(setImmediate);
   assert.equal(h.calls.resend.length, 0);
   // Even before the UI timer refreshes, the handler checks actual elapsed time.
-  h.advance(61000);
+  h.advance(121000);
   early.props.onPress();
   await new Promise(setImmediate);
   h.render();
   assert.equal(h.calls.resend.length, 1);
   assert.equal(h.calls.resend[0].type, 'signup');
   assert.equal(h.calls.resend[0].email, 'user@example.com');
-  assert.equal(h.button('إعادة إرسال الرمز بعد 60 ثانية').props.disabled, true);
+  assert.equal(h.button('إعادة إرسال الرمز بعد 120 ثانية').props.disabled, true);
 });
 
 test('unconfirmed users can resume confirmation, while ordinary login stays password-based', async () => {

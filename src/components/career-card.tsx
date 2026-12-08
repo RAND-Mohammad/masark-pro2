@@ -1,10 +1,9 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors, ui, createAdaptiveStyles } from '../constants/design';
-import { careerTitles } from '../utils/career-matches';
-import { getCareerMatches } from '../utils/career-matching';
-import { MasarakIcon } from './masarak-icon';
+import { pathCareerTitle } from '../utils/path-labels';
+import { getCareerMatches } from '../utils/path-matching';
+import { marketRowLabel } from '../utils/market-skills';
 import { useAppPreferences } from '../contexts/app-preferences-context';
 
 type CareerMatch = ReturnType<typeof getCareerMatches>[number];
@@ -26,69 +25,73 @@ const careerFamilyTitles: Record<string, { ar: string; en: string }> = {
 export function CareerCard({ careers, familyId, featured = false }: { careers: CareerMatch[]; familyId: string; featured?: boolean }) {
   const router = useRouter();
   const { language } = useAppPreferences();
-  const [expanded, setExpanded] = useState(false);
   const en = language === 'en';
   const bestCareer = careers[0];
-  const title = careerFamilyTitles[familyId]?.[en ? 'en' : 'ar'] ?? (en ? bestCareer.title : careerTitles[bestCareer.base_career_id] ?? bestCareer.title);
-  const labels = en
-    ? { match: 'match', explore: 'Explore', closest: 'Closest role', example: 'Example role', skills: 'core skills', addSkills: 'Add skills to see your match', show: 'Show job titles', hide: 'Hide job titles' }
-    : { match: 'ملاءمة', explore: 'استكشف', closest: 'أقرب مسمى', example: 'مثال على المسمى', skills: 'مهارات أساسية', addSkills: 'أضيفي مهاراتك لعرض الملاءمة', show: 'عرض المسميات الوظيفية', hide: 'إخفاء المسميات الوظيفية' };
+  const title = careerFamilyTitles[familyId]?.[en ? 'en' : 'ar'] ?? (en ? bestCareer.title : pathCareerTitle(bestCareer.base_career_id) ?? bestCareer.title);
   const openCareer = (career: CareerMatch) => router.push({ pathname: '/career', params: { id: career.career_id } });
+  // Concrete job-ad skills the person has for this title (Python, SQL...).
+  const matchedSkills = bestCareer.matchedRows.slice(0, 2);
+  // Only a real reason gets a check mark; otherwise the card says what is missing.
+  const reason = bestCareer.hasSkills && matchedSkills.length
+    ? en ? `You have: ${matchedSkills.map(skill => marketRowLabel(skill, true)).join(' · ')}` : `عندك: ${matchedSkills.map(skill => marketRowLabel(skill, false)).join(' و')}`
+    : bestCareer.matchedInterests.length
+      ? en ? `Fits your interest in ${bestCareer.matchedInterests[0]}` : `يناسب اهتمامك بـ${bestCareer.matchedInterests[0]}`
+      : bestCareer.educationMatched
+        ? en ? 'Related to your major' : 'مرتبط بتخصصك'
+        : '';
+  const whyText = reason || (bestCareer.hasSkills
+    ? en ? 'None of your skills are in this path yet' : 'ما عندك مهارات من هذا المسار للحين'
+    : en ? 'The match appears after adding skills or a CV' : 'نسبة التطابق تظهر بعد إضافة المهارات أو رفع السيرة');
+  const roleExamples = careers.slice(0, 2).map(career => en ? career.title : pathCareerTitle(career.career_id) ?? career.title).join(en ? ' · ' : '، ');
+  const scoreLabel = bestCareer.score === null ? '' : `${bestCareer.score}%`;
 
-  return <View style={[ui.card, styles.card, featured && styles.featuredCard]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${bestCareer.score === null ? labels.explore : `${labels.match} ${bestCareer.score}%`}`} onPress={() => openCareer(bestCareer)} style={({ pressed }) => [styles.cardMain, pressed && ui.pressed]}>
-      <View style={[ui.row, en && styles.rowLtr]}>
-        <View style={[styles.badge, featured && styles.featuredBadge]}><MasarakIcon name="careers" color={featured ? colors.contrastAccent : colors.primary} /></View>
-        <Text style={[styles.score, featured && styles.featuredScore, en && styles.ltr]}>{bestCareer.score === null ? labels.explore : `${bestCareer.score}% ${labels.match}`}</Text>
+  return <Pressable accessibilityRole="button" accessibilityLabel={scoreLabel ? `${title}, ${scoreLabel}` : title} accessibilityHint={en ? 'Opens path details' : 'يفتح تفاصيل المسار'} onPress={() => openCareer(bestCareer)} style={({ pressed }) => [ui.card, styles.card, featured && styles.featuredCard, pressed && ui.pressed]}>
+    <View style={[styles.header, en && styles.rowLtr]}>
+      {scoreLabel ? <View style={styles.scoreBlock}>
+        <Text style={[styles.score, featured && styles.featuredScore, en && styles.ltr]}>{scoreLabel}</Text>
+        <Text style={[styles.scoreLabel, featured && styles.featuredScoreLabel, en && styles.ltr]}>{en ? 'match' : 'تطابق'}</Text>
+      </View> : null}
+      <View style={[styles.titleBlock, en && styles.titleBlockLtr]}>
+        <Text style={[styles.title, featured && styles.featuredTitle, en && styles.ltr]}>{title}</Text>
+        <Text numberOfLines={1} style={[styles.roleExample, featured && styles.featuredRoleExample, en && styles.ltr]}>{en ? `For example: ${roleExamples}` : `مثل: ${roleExamples}`}</Text>
       </View>
-      <Text style={[ui.heading, featured && styles.featuredTitle, en && styles.ltr]}>{title}</Text>
-      <Text style={[styles.english, featured && styles.featuredEnglish, en && styles.ltr]}>{bestCareer.score === null ? labels.example : labels.closest}: {bestCareer.title}</Text>
-      <View style={[styles.track, featured && styles.featuredTrack, en && styles.trackLtr]}><View style={[styles.progress, featured && styles.featuredProgress, { width: `${bestCareer.score ?? 0}%` }]} /></View>
-      <View style={[ui.row, en && styles.rowLtr]}>
-        <Text style={[ui.note, featured && styles.featuredEnglish, en && styles.ltr]}>{bestCareer.score === null ? labels.addSkills : `${bestCareer.matched} ${en ? 'of' : 'من'} ${bestCareer.total} ${labels.skills}`}</Text>
-        <MasarakIcon name="arrow" size={19} color={featured ? colors.contrastAccent : colors.primary} />
-      </View>
-    </Pressable>
-      <View style={[styles.divider, featured && styles.featuredDivider]} />
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)} style={({ pressed }) => [styles.expandButton, en && styles.rowLtr, pressed && ui.pressed]}>
-      <Text style={[styles.expandText, featured && styles.featuredExpandText, en && styles.ltr]}>{expanded ? labels.hide : labels.show} ({careers.length})</Text>
-      <Text style={[styles.expandIcon, featured && styles.featuredExpandText]}>{expanded ? '⌃' : '⌄'}</Text>
-    </Pressable>
-    {expanded ? <View style={[styles.roles, en && styles.rolesLtr]}>
-      {careers.map(career => <Pressable key={career.career_id} accessibilityRole="button" onPress={() => openCareer(career)} style={({ pressed }) => [styles.roleChip, featured && styles.featuredRoleChip, pressed && ui.pressed]}>
-        <Text style={[styles.roleText, featured && styles.featuredRoleText, en && styles.ltr]}>{career.title}</Text>
-      </Pressable>)}
-    </View> : null}
-  </View>;
+    </View>
+    <View style={[styles.reasonBand, featured && styles.featuredReasonBand, en && styles.rowLtr]}>
+      <Text style={[styles.check, featured && styles.featuredCheck]}>{reason ? '✓' : 'ⓘ'}</Text>
+      <Text numberOfLines={2} style={[styles.reasonText, featured && styles.featuredReasonText, en && styles.ltr]}>{whyText}</Text>
+    </View>
+    <View style={[styles.footer, en && styles.rowLtr]}>
+      <Text style={[styles.detailsLink, featured && styles.featuredDetailsLink, en && styles.ltr]}>{en ? 'Details  →' : 'التفاصيل ←'}</Text>
+      <Text style={[styles.skillCount, featured && styles.featuredSkillCount, en && styles.ltr]}>{bestCareer.matched} {en ? 'of' : 'من'} {bestCareer.total} {en ? 'core skills' : 'مهارات أساسية'}</Text>
+    </View>
+  </Pressable>;
 }
 const styles = createAdaptiveStyles(() => ({
-  card: { gap: 0, paddingBottom: 12 },
+  card: { gap: 10, padding: 13, paddingBottom: 12, borderRadius: 16 },
   featuredCard: { backgroundColor: colors.contrastPanel, borderColor: colors.contrastPanel },
-  cardMain: { gap: 11 },
-  badge: { padding: 9, backgroundColor: colors.mint, borderRadius: 13 },
-  featuredBadge: { backgroundColor: colors.mint },
-  score: { color: colors.primary, backgroundColor: colors.mint, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, fontSize: 12, fontWeight: '700' },
-  featuredScore: { color: colors.contrastAccent, backgroundColor: 'rgba(255,255,255,0.10)' },
+  header: { flexDirection: 'row-reverse', alignItems: 'flex-start', justifyContent: 'space-between', gap: 9 },
+  scoreBlock: { minWidth: 38, alignItems: 'flex-start', gap: 1 },
+  score: { color: colors.primary, fontSize: 15, lineHeight: 20, fontWeight: '800', textAlign: 'left' },
+  scoreLabel: { color: colors.muted, fontSize: 8, lineHeight: 12, textAlign: 'left' },
+  featuredScore: { color: colors.contrastAccent },
+  featuredScoreLabel: { color: colors.contrastOnPanel, opacity: 0.8 },
+  titleBlock: { flex: 1, alignItems: 'flex-end', gap: 1 },
+  titleBlockLtr: { alignItems: 'flex-start' },
+  title: { color: colors.ink, fontSize: 16, lineHeight: 22, fontWeight: '700', textAlign: 'right' },
   featuredTitle: { color: colors.contrastOnPanel },
-  english: { color: colors.muted, fontSize: 13, lineHeight: 20, textAlign: 'right' as const },
-  featuredEnglish: { color: colors.contrastOnPanel, opacity: 0.78 },
-  track: { height: 5, borderRadius: 3, backgroundColor: colors.soft, overflow: 'hidden', alignItems: 'flex-end' as const },
-  featuredTrack: { backgroundColor: 'rgba(255,255,255,0.16)' },
-  trackLtr: { alignItems: 'flex-start' as const },
-  progress: { height: 5, backgroundColor: colors.primary, borderRadius: 3 },
-  featuredProgress: { backgroundColor: colors.contrastAccent },
-  divider: { height: 1, backgroundColor: colors.border, marginTop: 14 },
-  featuredDivider: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  expandButton: { minHeight: 42, flexDirection: 'row-reverse' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: 10 },
-  expandText: { color: colors.primary, fontSize: 13, fontWeight: '600', textAlign: 'right' as const },
-  featuredExpandText: { color: colors.contrastAccent },
-  expandIcon: { color: colors.primary, fontSize: 21, lineHeight: 24 },
-  roles: { flexDirection: 'row-reverse' as const, flexWrap: 'wrap' as const, gap: 8, paddingTop: 4 },
-  rolesLtr: { flexDirection: 'row' as const },
-  roleChip: { minHeight: 36, justifyContent: 'center' as const, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.soft, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 7 },
-  featuredRoleChip: { borderColor: 'rgba(255,255,255,0.20)', backgroundColor: 'rgba(255,255,255,0.08)' },
-  roleText: { color: colors.ink, fontSize: 12, textAlign: 'right' as const },
-  featuredRoleText: { color: colors.contrastOnPanel },
+  roleExample: { color: colors.muted, fontSize: 10, lineHeight: 15, textAlign: 'right' },
+  featuredRoleExample: { color: colors.contrastOnPanel, opacity: 0.78 },
+  reasonBand: { minHeight: 34, flexDirection: 'row-reverse', alignItems: 'center', gap: 6, borderRadius: 10, paddingHorizontal: 9, paddingVertical: 6, backgroundColor: colors.soft },
+  featuredReasonBand: { backgroundColor: 'rgba(255,255,255,0.10)' },
+  check: { color: colors.primary, fontSize: 14, fontWeight: '800' },
+  featuredCheck: { color: colors.contrastAccent },
+  reasonText: { flex: 1, color: colors.ink, fontSize: 10, lineHeight: 15, textAlign: 'right' },
+  featuredReasonText: { color: colors.contrastOnPanel },
+  footer: { minHeight: 20, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  detailsLink: { color: colors.primary, fontSize: 10, lineHeight: 15, fontWeight: '700', textAlign: 'right' },
+  featuredDetailsLink: { color: colors.contrastAccent },
+  skillCount: { color: colors.muted, fontSize: 9, lineHeight: 14, textAlign: 'right' },
+  featuredSkillCount: { color: colors.contrastOnPanel, opacity: 0.8 },
   ltr: { textAlign: 'left' as const, writingDirection: 'ltr' as const },
   rowLtr: { flexDirection: 'row' as const },
 }));

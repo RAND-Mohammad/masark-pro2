@@ -38,9 +38,6 @@ export default function WelcomeScreen() {
           <Pressable accessibilityRole="button" style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]} onPress={() => router.push({ pathname: '/account', params: { mode: 'login' } })}>
             <Text style={styles.secondaryText}>{t('لدي حساب بالفعل', 'I already have an account')}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" onPress={() => router.replace('/home')}>
-            <Text style={[styles.guestLink, en && styles.ltr]}>{t('المتابعة دون حساب', 'Continue without an account')}</Text>
-          </Pressable>
         </> : <Pressable accessibilityRole="button" style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]} onPress={() => router.replace('/home')}>
           <Text style={styles.primaryText}>{t('تابع رحلتك', 'Continue my journey')} <Text style={styles.arrow}>{en ? '→' : '←'}</Text></Text>
         </Pressable>}
@@ -70,7 +67,6 @@ const styles = createAdaptiveStyles(() => ({
   arrow: { fontSize: 21 },
   secondaryButton: { backgroundColor: colors.mint, borderRadius: 17, minHeight: 54, padding: 15, alignItems: 'center', justifyContent: 'center' },
   secondaryText: { color: colors.primary, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  guestLink: { color: colors.primary, fontSize: 13, textAlign: 'center', padding: 6 },
   note: { color: colors.muted, fontSize: 12, lineHeight: 20, textAlign: 'center' },
   ltr: { textAlign: 'left', writingDirection: 'ltr' },
   pressed: { opacity: 0.72 },

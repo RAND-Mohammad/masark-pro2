@@ -53,7 +53,9 @@ test('real authenticated HTTP interview → client validation → account histor
     } },
   })('src/utils/interview-api.ts');
   const available = await api.getInterviewQuestions('C01', 'en');
-  assert.equal(available.questions.length, 4);
+  assert.equal(available.questions.length, 8);
+  const frontEnd = await api.getInterviewQuestions('C01', 'en', 'frontend');
+  assert.equal(frontEnd.questions.length, 11); assert.equal(frontEnd.questions[0].skill, 'm-responsive');
   const result = await api.evaluateInterviewAnswer({ careerId: 'C01', questionId: 'C01-api', language: 'en', answer: 'I use validation and test each error scenario.', useAi: false, consent: false });
   assert.equal(result.mode, 'local'); assert.equal(result.score, 100);
   const remote = new Map(), first = device(remote); first.scope.setDataOwner('A');

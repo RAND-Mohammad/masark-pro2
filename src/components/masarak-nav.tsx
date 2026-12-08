@@ -10,7 +10,7 @@ const tabs = [
   { route: '/upload-cv', title: 'السيرة', icon: 'upload' },
   { route: '/careers', title: 'المسارات', icon: 'careers' },
   { route: '/learning-plan', title: 'خطتي', icon: 'plan' },
-  { route: '/career-chat', title: 'الدردشة', icon: 'chat' },
+  { route: '/career-chat', title: 'المساعد', icon: 'chat' },
   { route: '/profile', title: 'ملفي', icon: 'profile' },
 ] as const;
 export function MasarakNav() {
@@ -21,7 +21,7 @@ export function MasarakNav() {
   const en = language === 'en';
   if (path === '/' || ['/onboarding', '/account', '/reset-password', '/auth-callback'].some(route => path === route || path.startsWith(`${route}/`)) || path.startsWith('/admin')) return null;
   const activeRoute = path === '/learning-plan' ? '/learning-plan'
-    : path === '/home' ? '/home'
+    : ['/home', '/market'].some(route => path === route || path.startsWith(`${route}/`)) ? '/home'
     : ['/upload-cv', '/resume-preview', '/create-profile'].some(route => path === route || path.startsWith(`${route}/`)) ? '/upload-cv'
       : ['/careers', '/career', '/readiness', '/roadmap', '/learning-plan', '/course-details', '/progress', '/jobs', '/market'].some(route => path === route || path.startsWith(`${route}/`)) ? '/careers'
         : ['/career-chat', '/interview', '/interview-history'].some(route => path === route || path.startsWith(`${route}/`)) ? '/career-chat'
@@ -29,7 +29,7 @@ export function MasarakNav() {
   return <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 10) }]}>
     <View style={[styles.tabs, en && styles.tabsLtr]}>{tabs.map(tab => {
       const active = activeRoute === tab.route;
-      const title = en ? ({ '/home': 'Home', '/upload-cv': 'CV', '/careers': 'Paths', '/learning-plan': 'Plan', '/career-chat': 'Chat', '/profile': 'Profile' } as const)[tab.route] : tab.title;
+      const title = en ? ({ '/home': 'Home', '/upload-cv': 'CV', '/careers': 'Paths', '/learning-plan': 'Plan', '/career-chat': 'Assistant', '/profile': 'Profile' } as const)[tab.route] : tab.title;
       return <Pressable key={tab.route} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={title} onPress={() => { if (!active) router.replace(tab.route as never); }} style={({ pressed }) => [styles.tab, pressed && ui.pressed]}>
         <View style={[styles.icon, active && styles.active]}><MasarakIcon name={tab.icon as IconName} color={active ? colors.primary : colors.muted} size={21} /></View>
         <Text style={[styles.label, active && styles.activeLabel]}>{title}</Text>

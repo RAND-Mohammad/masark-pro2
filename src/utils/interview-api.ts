@@ -24,16 +24,18 @@ async function request(path: string, body?: unknown): Promise<unknown> {
   return result;
   } finally { clearTimeout(timeout); }
 }
-export async function getInterviewQuestions(careerId: string, language: 'ar' | 'en'): Promise<{ questions: InterviewQuestion[]; aiConfigured: boolean }> {
-  const result = await request(`questions?careerId=${encodeURIComponent(careerId)}&language=${language}`) as { questions?: InterviewQuestion[]; aiConfigured?: boolean; source?: string };
-  if (!Array.isArray(result.questions) || result.questions.length > 10 || result.source !== 'curated-practice'
+// role: the job title's question set (from marketTemplateFor), so titles in one family get their own questions.
+export async function getInterviewQuestions(careerId: string, language: 'ar' | 'en', role: string | null = null): Promise<{ questions: InterviewQuestion[]; aiConfigured: boolean }> {
+  const roleQuery = role ? `&role=${encodeURIComponent(role)}` : '';
+  const result = await request(`questions?careerId=${encodeURIComponent(careerId)}&language=${language}${roleQuery}`) as { questions?: InterviewQuestion[]; aiConfigured?: boolean; source?: string };
+  if (!Array.isArray(result.questions) || result.questions.length > 20 || result.source !== 'curated-practice'
     || typeof result.aiConfigured !== 'boolean' || result.questions.some(item => typeof item.id !== 'string'
       || item.careerId !== careerId || typeof item.prompt !== 'string' || !Array.isArray(item.concepts)
       || item.concepts.some(concept => typeof concept !== 'string'))) throw new Error('نتيجة غير صالحة. / Invalid response.');
   return { questions: result.questions, aiConfigured: result.aiConfigured };
 }
-export async function generateInterviewQuestions(careerId: string, language: 'ar' | 'en', type: InterviewPracticeType, consent: boolean): Promise<InterviewQuestion[]> {
-  const result = await request('generate', { careerId, language, type, consent }) as { questions?: InterviewQuestion[]; source?: string };
+export async function generateInterviewQuestions(careerId: string, language: 'ar' | 'en', type: InterviewPracticeType, consent: boolean, role: string | null = null): Promise<InterviewQuestion[]> {
+  const result = await request('generate', { careerId, language, type, consent, ...(role ? { role } : {}) }) as { questions?: InterviewQuestion[]; source?: string };
   if (result.source !== 'groq-adaptive' || !Array.isArray(result.questions) || result.questions.length !== 3
     || result.questions.some(item => typeof item.id !== 'string' || !item.id.startsWith(`${careerId}-ai-`)
       || item.careerId !== careerId || typeof item.prompt !== 'string' || !Array.isArray(item.concepts)

@@ -1,7 +1,7 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { colors } from '../constants/design';
 
-export type IconName = 'home' | 'careers' | 'plan' | 'profile' | 'chat' | 'settings' | 'upload' | 'arrow' | 'check' | 'lock' | 'mail' | 'education' | 'projects' | 'experience' | 'skills' | 'certificate' | 'course' | 'activity' | 'info' | 'shield' | 'bell' | 'globe' | 'palette' | 'help' | 'logout';
+export type IconName = 'home' | 'careers' | 'plan' | 'profile' | 'chat' | 'settings' | 'upload' | 'arrow' | 'check' | 'lock' | 'mail' | 'education' | 'projects' | 'experience' | 'skills' | 'certificate' | 'course' | 'activity' | 'info' | 'shield' | 'bell' | 'globe' | 'palette' | 'help' | 'logout' | 'trash' | 'edit' | 'plus';
 const paths: Partial<Record<IconName, string>> = {
   home: 'M3 10 12 3 21 10 M5 9v12h5v-7h4v7h5V9',
   careers: 'M4 21V11h4v10 M10 21V4h4v17 M16 21V8h4v13',
@@ -25,6 +25,9 @@ const paths: Partial<Record<IconName, string>> = {
   palette: 'M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 1.7-4.3c-.8-.8-.2-2.2 1-2.2H19a3 3 0 0 0 3-3c0-4.7-4.5-8.5-10-8.5z M7 11h.01 M10 7h.01 M15 7h.01',
   help: 'M9.1 9a3 3 0 1 1 5.8 1c-.7 1.3-2.9 1.7-2.9 3.5 M12 17h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z',
   logout: 'M10 17l5-5-5-5 M15 12H3 M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7',
+  trash: 'M4 7h16 M10 11v6 M14 11v6 M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12 M9 7V4h6v3',
+  edit: 'M4 20h4L19 9l-4-4L4 16z',
+  plus: 'M12 5v14 M5 12h14',
 };
 export function MasarakIcon({ name, size = 23, color = colors.primary }: { name: IconName; size?: number; color?: string }) {
   return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">

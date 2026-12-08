@@ -95,3 +95,44 @@ export function moveCvReviewItem(review: CvReview, from: ReviewSection, index: n
     analysis: { ...review.analysis, [from]: (review.analysis[from] ?? []).filter((_, i) => i !== index), [to]: [...targetRows, converted] },
   };
 }
+
+// Removes one item from the review (the CV file itself is untouched) and keeps the
+// approval indexes of the remaining items in step.
+export function removeCvReviewItem(review: CvReview, section: ReviewSection, index: number): CvReview {
+  const rows = review.analysis[section] ?? [];
+  if (index < 0 || index >= rows.length) return review;
+  return { ...review,
+    [section]: (review[section] ?? []).filter(i => i !== index).map(i => i > index ? i - 1 : i),
+    analysis: { ...review.analysis, [section]: rows.filter((_, i) => i !== index) },
+  };
+}
+
+// "HTML5" and "HTML", or "Python 3" and "Python", are one skill. A short base keeps its
+// number, so "S3" or "ES6" are never folded into another name.
+export function skillBaseName(name: string) {
+  const compact = name.trim().toLocaleLowerCase().replace(/[\s._-]+/gu, '');
+  const base = compact.replace(/v?\d+(\.\d+)*$/u, '');
+  return base.length >= 3 ? base : compact;
+}
+
+// Groups of skill indexes that name the same skill, in their order in the review.
+export function duplicateSkillGroups(review: CvReview): number[][] {
+  const groups = new Map<string, number[]>();
+  (review.analysis.skills ?? []).forEach((row, index) => {
+    const name = String((row as unknown as { name?: string }).name ?? '');
+    if (!name.trim()) return;
+    const key = skillBaseName(name);
+    groups.set(key, [...(groups.get(key) ?? []), index]);
+  });
+  return [...groups.values()].filter(group => group.length > 1);
+}
+
+// Keeps one skill of each duplicate group: an approved one when there is one, else the first.
+export function mergeDuplicateSkills(review: CvReview): CvReview {
+  const approved = new Set(review.skills ?? []);
+  const drop = duplicateSkillGroups(review).flatMap(group => {
+    const keep = group.find(index => approved.has(index)) ?? group[0];
+    return group.filter(index => index !== keep);
+  }).sort((a, b) => b - a);
+  return drop.reduce((next, index) => removeCvReviewItem(next, 'skills', index), review);
+}

@@ -5,10 +5,13 @@ import { learningResources, learningResourceTitle } from '../constants/learning-
 import dataset from '../masarak_dataset.json';
 import { useLearningProgress } from '../hooks/use-learning-progress';
 import { useLearningResources } from '../hooks/use-learning-resources';
+import { useLearningPlan } from '../hooks/use-learning-plan';
+import { useSkillLearningProgress } from '../hooks/use-skill-learning-progress';
 import { displaySkillName } from '../utils/skill-labels';
 import { colors, ui, createAdaptiveStyles} from '../constants/design';
 import { useAppPreferences } from '../contexts/app-preferences-context';
 import { MasarakIcon } from '../components/masarak-icon';
+import { useState } from 'react';
 
 const levelCopy: Record<string, string> = {
   'مبتدئ': 'Beginner',
@@ -54,15 +57,19 @@ function localizedProvider(provider: string, en: boolean) {
 export default function CourseDetailsScreen() {
   useLearningResources();
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string | string[]; nextId?: string | string[]; nextNextId?: string | string[]; careerId?: string | string[] }>();
+  const params = useLocalSearchParams<{ id?: string | string[]; nextId?: string | string[]; nextNextId?: string | string[]; careerId?: string | string[]; skillId?: string | string[] }>();
   const value = (item?: string | string[]) => Array.isArray(item) ? item[0] : item;
   const resourceId = value(params.id);
   const nextId = value(params.nextId);
   const nextNextId = value(params.nextNextId);
   const careerId = value(params.careerId);
+  const requestedSkillId = value(params.skillId);
   const resource = learningResources.find(item => item.id === resourceId);
   const nextResource = learningResources.find(item => item.id === nextId);
   const progress = useLearningProgress();
+  const plan = useLearningPlan();
+  const skillProgress = useSkillLearningProgress();
+  const [resourceError, setResourceError] = useState('');
   const { language } = useAppPreferences();
   const en = language === 'en';
   const t = (ar: string, english: string) => en ? english : ar;
@@ -71,6 +78,10 @@ export default function CourseDetailsScreen() {
   const duration = resource ? (en ? durationCopy[resource.duration] ?? resource.duration : resource.duration) : '';
   const access = resource ? (en ? accessCopy[resource.access] ?? resource.access : resource.access) : '';
   const completedAt = resource ? progress.progress[resource.id] : undefined;
+  const trackingSkillId = requestedSkillId && resource?.skillIds.includes(requestedSkillId)
+    ? requestedSkillId
+    : resource?.skillIds.find(id => plan.plan.includes(id));
+  const skillInPlan = Boolean(trackingSkillId && plan.plan.includes(trackingSkillId));
   const relatedSkills = resource
     ? resource.skillIds.flatMap(id => {
       const skill = dataset.skills.find(item => item.skill_id === id);
@@ -85,17 +96,28 @@ export default function CourseDetailsScreen() {
     } as never);
   };
 
+  const continueOnProvider = async () => {
+    if (!resource) return;
+    setResourceError('');
+    if (skillInPlan && trackingSkillId && !(await skillProgress.recordSession(trackingSkillId))) {
+      setResourceError(t('تعذر تسجيل الجلسة. حاولي مجددًا.', 'Could not record the session. Try again.'));
+      return;
+    }
+    try { await Linking.openURL(resource.url); }
+    catch { setResourceError(t('تعذر فتح المورد. تحققي من الاتصال وحاولي مجددًا.', 'Could not open the resource. Check your connection and try again.')); }
+  };
+
   return <SafeAreaView edges={['top', 'left', 'right']} style={ui.screen}>
     <ScrollView contentContainerStyle={styles.content}>
       {!resource ? <View style={ui.card}>
         <Text style={[ui.heading, en && styles.ltr]}>{t('لم نعثر على هذا المورد', 'Resource not found')}</Text>
         <Text style={[ui.text, en && styles.ltr]}>{t('قد يكون المورد أُزيل من الكتالوج أو تغيّر رابطه.', 'This resource may have been removed or its link may have changed.')}</Text>
-        <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace({ pathname: '/roadmap', params: careerId ? { id: careerId } : {} } as never)}><Text style={[ui.link, en && styles.ltr]}>{t('العودة إلى خارطة التعلم', 'Back to roadmap')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace({ pathname: '/roadmap', params: careerId ? { id: careerId } : {} } as never)}><Text style={[ui.link, en && styles.ltr]}>{t('العودة إلى استكشاف التعلم', 'Back to learning explorer')}</Text></Pressable>
       </View> : <>
         <View style={[styles.topBar, en && styles.rowLtr]}>
           <Pressable accessibilityRole="button" onPress={() => router.canGoBack() ? router.back() : router.replace({ pathname: '/roadmap', params: careerId ? { id: careerId } : {} } as never)} style={[styles.backButton, en && styles.rowLtr]}>
             <MasarakIcon name="arrow" size={18} color={colors.ink} />
-            <Text style={[styles.topBarTitle, en && styles.ltr]}>{t('العودة إلى خارطة التعلم', 'Back to learning roadmap')}</Text>
+            <Text style={[styles.topBarTitle, en && styles.ltr]}>{t('العودة إلى استكشاف التعلم', 'Back to learning explorer')}</Text>
           </Pressable>
           <Text style={styles.more}>···</Text>
         </View>
@@ -130,9 +152,16 @@ export default function CourseDetailsScreen() {
           </Pressable>
         </View> : null}
 
-        <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(resource.url)} style={ui.button}>
+        <Pressable accessibilityRole="link" disabled={skillProgress.busy} onPress={() => void continueOnProvider()} style={[ui.button, skillProgress.busy && styles.disabled]}>
           <Text style={ui.buttonText}>{en ? 'Continue on ' + provider : 'المتابعة على ' + provider}  ↗</Text>
         </Pressable>
+        {resourceError ? <Text accessibilityRole="alert" style={[styles.error, en && styles.ltr]}>{resourceError}</Text> : null}
+        {trackingSkillId && !skillInPlan ? <View style={styles.planPrompt}>
+          <Text style={[styles.meta, en && styles.ltr]}>{t('أضيفي المهارة إلى خطتك لتسجيل جلسات هذا المورد ومتابعتها هناك.', 'Add this skill to My Plan to track sessions for this resource there.')}</Text>
+          <Pressable accessibilityRole="button" disabled={!plan.ready || plan.busy} onPress={() => void plan.change(trackingSkillId, true)} style={styles.planButton}>
+            <Text style={styles.planButtonText}>{plan.busy ? t('جارٍ الحفظ…', 'Saving…') : t('أضيفي المهارة إلى خطتي', 'Add skill to My Plan')}</Text>
+          </Pressable>
+        </View> : null}
         <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: Boolean(completedAt), disabled: !progress.ready || progress.busy }} disabled={!progress.ready || progress.busy} onPress={() => void progress.change(resource.id, !completedAt)} style={[ui.outline, (!progress.ready || progress.busy) && styles.disabled]}>
           <Text style={ui.outlineText}>{progress.busy ? t('جارٍ الحفظ…', 'Saving…') : completedAt ? t('إلغاء علامة الإكمال', 'Undo completion') : t('وضع علامة كمكتمل', 'Mark complete')}</Text>
         </Pressable>
@@ -168,6 +197,9 @@ const styles = createAdaptiveStyles(() => ({
   upNextMain: { minHeight: 48, gap: 4, justifyContent: 'center' },
   upNextTitle: { color: colors.navy, fontSize: 16, lineHeight: 23, fontWeight: '700', textAlign: 'right' },
   providerLink: { color: colors.primary, fontSize: 13, lineHeight: 20, fontWeight: '700', textAlign: 'right', paddingVertical: 4 },
+  planPrompt: { gap: 8, backgroundColor: colors.mint, borderRadius: 13, padding: 12 },
+  planButton: { minHeight: 42, justifyContent: 'center', borderWidth: 1, borderColor: colors.primary, borderRadius: 11, paddingHorizontal: 12 },
+  planButtonText: { color: colors.primary, fontSize: 13, lineHeight: 19, fontWeight: '700', textAlign: 'center' },
   error: { color: colors.error, textAlign: 'right', lineHeight: 22 },
   disabled: { opacity: 0.55 },
   rowLtr: { flexDirection: 'row' },

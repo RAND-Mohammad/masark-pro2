@@ -7,9 +7,8 @@ import { useAppPreferences } from '../contexts/app-preferences-context';
 import { useAuth } from '../contexts/auth-context';
 import { usePersonalProfile } from '../hooks/use-personal-profile';
 import { useSkillProfile } from '../hooks/use-skill-profile';
-import { getCareerMatches } from '../utils/career-matching';
-import { careerTitles } from '../utils/career-matches';
-import { resolveBaseCareerId } from '../constants/job-paths';
+import { jobPathById } from '../constants/job-paths';
+import { pathCareerTitle } from '../utils/path-labels';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -19,11 +18,9 @@ export default function ProfileScreen() {
   const text = (ar: string, english: string) => en ? english : ar;
   const personalState = usePersonalProfile();
   const profileState = useSkillProfile();
-  const matches = getCareerMatches({ skillProfile: profileState.profile, personal: personalState.personal });
-  const requestedGoal = personalState.personal?.careerGoal;
-  const career = requestedGoal
-    ? matches.find(item => item.career_id === requestedGoal || resolveBaseCareerId(item.career_id) === resolveBaseCareerId(requestedGoal)) ?? matches[0]
-    : matches[0];
+  // Only a path the person chose is shown; no path is picked on their behalf.
+  const goalId = personalState.personal?.careerGoal || null;
+  const goalTitle = goalId ? en ? jobPathById(goalId)?.title ?? goalId : pathCareerTitle(goalId) : '';
   const savedName = personalState.personal?.name.trim()
     || (typeof auth.session?.user.user_metadata?.display_name === 'string' ? auth.session.user.user_metadata.display_name.trim() : '');
   const name = savedName || text('ملفي المهني', 'Professional profile');
@@ -51,15 +48,15 @@ export default function ProfileScreen() {
       {personalState.error || profileState.error ? <View style={styles.errorCard}><Text accessibilityRole="alert" style={[styles.error, en && styles.ltr]}>{personalState.error || profileState.error}</Text></View> : null}
 
       {personalState.ready && profileState.ready && !personalState.error && !profileState.error ? <>
-        <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/readiness', params: career ? { id: career.career_id } : {} } as never)} style={({ pressed }) => [styles.direction, pressed && ui.pressed]}>
+        <Pressable accessibilityRole="button" onPress={() => goalId ? router.push({ pathname: '/readiness', params: { id: goalId } } as never) : router.push('/careers' as never)} style={({ pressed }) => [styles.direction, pressed && ui.pressed]}>
           <View style={styles.directionTop}>
             <Text style={[styles.directionLabel, en && styles.ltr]}>{text('مساري المهني', 'MY CAREER DIRECTION')}</Text>
-            <Text style={styles.directionAction}>{text('عرض الجاهزية ←', 'Readiness →')}</Text>
+            <Text style={styles.directionAction}>{goalId ? text('عرض الجاهزية ←', 'Readiness →') : text('اختيار مسار ←', 'Choose a path →')}</Text>
           </View>
           <View style={[styles.directionContent, en && styles.directionLtr]}>
             <View style={styles.directionCopy}>
-              <Text style={[styles.directionTitle, en && styles.ltr]}>{career ? (en ? career.title : careerTitles[career.career_id] ?? career.title) : text('اختاري مسارًا', 'Choose a path')}</Text>
-              <Text style={[styles.directionNote, en && styles.ltr]}>{text('افتحي تفاصيل الجاهزية', 'OPEN READINESS DETAILS')}</Text>
+              <Text style={[styles.directionTitle, en && styles.ltr]}>{goalId ? goalTitle : text('ما فيه مسار محدد', 'No path chosen yet')}</Text>
+              <Text style={[styles.directionNote, en && styles.ltr]}>{goalId ? text('فتح تفاصيل الجاهزية', 'OPEN READINESS DETAILS') : text('اختيار المسار يحسب الجاهزية', 'Choosing a path calculates readiness')}</Text>
             </View>
           </View>
         </Pressable>
@@ -67,7 +64,7 @@ export default function ProfileScreen() {
         <View style={styles.actionsCard}>
           <ProfileRow icon="profile" title={text('تعديل الملف الشخصي', 'Edit profile')} subtitle={text('المعلومات الشخصية والتعليمية', 'Personal and academic details')} onPress={() => router.push('/edit-profile' as never)} english={en} />
           <ProfileRow icon="upload" title={text('سيرتي ومهاراتي المراجعة', 'My CV & reviewed skills')} subtitle={hasCv ? text(`${reviewedSkills} مهارات موثقة · راجعي أو حدّثي السيرة`, `${reviewedSkills} reviewed skills · review or update your CV`) : text('ارفعِي سيرة اختيارية أو أضيفي معلوماتك يدويًا', 'Upload an optional CV or add your information manually')} onPress={() => router.push('/upload-cv' as never)} english={en} />
-          <ProfileRow icon="careers" title={text('هدفي المهني', 'My career goal')} subtitle={career ? (en ? `Explore or change · ${career.title}` : `استكشفي أو غيّري · ${careerTitles[career.career_id] ?? career.title}`) : text('استكشفي المسارات أو حددي هدفًا', 'Explore paths or choose a goal')} onPress={() => router.push({ pathname: '/choose-goal', params: { source: 'profile' } } as never)} english={en} last />
+          <ProfileRow icon="careers" title={text('هدفي المهني', 'My career goal')} subtitle={goalId ? (en ? `Explore or change · ${goalTitle}` : `استكشاف أو تغيير · ${goalTitle}`) : text('استكشاف المسارات أو تحديد هدف', 'Explore paths or choose a goal')} onPress={() => router.push({ pathname: '/choose-goal', params: { source: 'profile' } } as never)} english={en} last />
         </View>
 
         <View style={[styles.footerLinks, en && styles.footerLinksLtr]}>

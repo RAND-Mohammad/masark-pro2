@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { setDesignScheme, type DesignScheme } from '../constants/design';
+import { setDesignDirection, setDesignScheme, type DesignScheme } from '../constants/design';
 
 export type AppLanguage = 'ar' | 'en';
 export type ThemeChoice = 'system' | 'light' | 'dark';
@@ -35,6 +35,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
   const effectiveTheme: DesignScheme = preferences.theme === 'system' ? systemScheme : preferences.theme;
   // Update the token source before child screens render and resolve their cached styles.
   setDesignScheme(effectiveTheme);
+  setDesignDirection(preferences.language === 'en' ? 'ltr' : 'rtl');
 
   useEffect(() => {
     let active = true;

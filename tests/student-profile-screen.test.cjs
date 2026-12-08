@@ -22,10 +22,10 @@ function setup(platform, fail = false) {
 }
 async function fillGraduate(h) {
   await h.fill('الاسم (اختياري)', 'طالب اختبار');
-  await h.fill('الجامعة أو جهة التعليم', 'Test University');
-  await h.fill('المؤهل الدراسي', 'Bachelor of Science');
-  await h.fill('التخصص', 'Computer Science');
-  await h.fill('سنة التخرج المتوقعة', '2027');
+  await h.fill('الجامعة أو جهة التعليم *', 'Test University');
+  await h.fill('المؤهل الدراسي *', 'Bachelor of Science');
+  await h.fill('التخصص *', 'Computer Science');
+  await h.fill('سنة التخرج المتوقعة *', '2027');
   await h.press('متابعة');
   await h.fill('ما المهارات التي لديك؟', 'Python, SQL');
   await h.fill('ما المجالات التي تهمك؟ (اختياري)', 'تحليل البيانات');
@@ -46,7 +46,7 @@ for (const platform of ['web', 'android', 'ios']) {
     const { h, calls, data } = setup(platform);
     t.after(h.dispose); await h.flush();
     await h.press('متابعة');
-    assert.ok(h.text().includes('أكمل جهة التعليم'));
+    assert.ok(h.text().includes('أكمل الحقول المطلوبة: جهة التعليم'));
     await fillGraduate(h);
     assert.ok(h.text().includes('المراجعة النهائية'));
     assert.ok(h.text().includes('Data Dashboard'));
@@ -92,10 +92,10 @@ test('account change during questionnaire blocks save', async t => {
 });
 test('student can skip projects, courses, interests and experience entirely', async t => {
   const { h, calls, data } = setup('web'); t.after(h.dispose); await h.flush();
-  await h.fill('الجامعة أو جهة التعليم', 'Synthetic College');
-  await h.fill('المؤهل الدراسي', 'Bachelor');
-  await h.fill('التخصص', 'Computer Science');
-  await h.fill('سنة التخرج المتوقعة', '٢٠٢٧');
+  await h.fill('الجامعة أو جهة التعليم *', 'Synthetic College');
+  await h.fill('المؤهل الدراسي *', 'Bachelor');
+  await h.fill('التخصص *', 'Computer Science');
+  await h.fill('سنة التخرج المتوقعة *', '٢٠٢٧');
   await h.press('متابعة');
   await h.fill('ما المهارات التي لديك؟', 'Python');
   for (let i = 0; i < 4; i++) await h.press('متابعة');

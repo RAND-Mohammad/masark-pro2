@@ -95,3 +95,24 @@ test('an old approved result without a local PDF remains visible, never triggers
   assert.equal(calls.analyze, 0);
   assert.equal(calls.profiles.length, 0);
 });
+
+test('review tabs: deleting a project shows undo, undo brings it back, and a deleted item is never approved', async t => {
+  const { h, calls } = await setup('web');
+  t.after(h.dispose);
+  const name = 'عنوان صححه المستخدم';
+  const pressLabel = label => h.act(nodes => {
+    const node = nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel === label);
+    assert.ok(node && !node.props.disabled, label);
+    node.props.onPress();
+  });
+  await h.act(nodes => nodes.find(n => n.type === 'Pressable' && n.props.accessibilityLabel?.startsWith('المشاريع')).props.onPress());
+  await pressLabel(`حذف ${name}`);
+  assert.ok(h.text().includes(`انحذفت: ${name}`));
+  assert.equal(h.nodes().some(n => n.type === 'Pressable' && n.props.accessibilityLabel === `حذف ${name}`), false);
+  await pressLabel(`تراجع عن حذف ${name}`);
+  assert.ok(h.nodes().some(n => n.type === 'Pressable' && n.props.accessibilityLabel === `حذف ${name}`));
+  await pressLabel(`حذف ${name}`);
+  await h.press('اعتماد المعلومات وحفظها');
+  assert.equal(calls.profiles.length, 1);
+  assert.equal(calls.profiles[0].projects.some(item => item.name === name), false);
+});

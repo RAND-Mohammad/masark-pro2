@@ -6,36 +6,43 @@ import { useSkillProfile } from '../hooks/use-skill-profile';
 import { usePersonalProfile } from '../hooks/use-personal-profile';
 import { useProfessionalCertifications } from '../hooks/use-professional-certifications';
 import { useLearningPlan } from '../hooks/use-learning-plan';
-import { getSkillGapReport } from '../utils/skill-gap';
-import { getCareerMatches } from '../utils/career-matching';
-import { careerTitles } from '../utils/career-matches';
-import { certificationsByIds, professionalCertificationCopy } from '../constants/professional-certifications';
+import { marketRowLabel, marketSkillReport } from '../utils/market-skills';
+import { useMarketSkills } from '../hooks/use-market-skills';
+import { getCareerMatches } from '../utils/path-matching';
+import { pathCareerTitle } from '../utils/path-labels';
+import { professionalCertificationCopy } from '../constants/professional-certifications';
+import { certificationTierLabel, certificationTierOrder, pathCertificationsFor } from '../constants/path-certifications';
 import { useState } from 'react';
-import { jobPathById } from '../constants/job-paths';
-import { jobPathRequirementProfile } from '../constants/job-path-requirements';
+import { jobPathById, jobPaths } from '../constants/job-paths';
+import { familyIdForPath } from '../constants/career-profile-options';
 import { certificationPlanId } from '../utils/learning-plan';
 import { DisclosureCard } from '../components/disclosure-card';
 import { MasarakIcon } from '../components/masarak-icon';
 import { useAppPreferences } from '../contexts/app-preferences-context';
 import { CareerPathSteps } from '../components/career-path-steps';
-import { CareerMarketInsights } from '../components/career-market-insights';
+import { saveCareerGoal } from '../utils/personal-profile';
+import { ScoreExplanationSheet } from '../components/score-explanation-sheet';
 
 const roleStories: Record<string, { ar: string; en: string; tasksAr: string[]; tasksEn: string[] }> = {
-    C01: { ar: 'حوّل احتياجات الناس إلى تطبيقات موثوقة وسهلة الاستخدام.', en: 'Turn user needs into reliable, useful software.', tasksAr: ['تحليل الاحتياج وتصميم الحل البرمجي', 'بناء التطبيقات واختبارها وتحسينها', 'التعاون مع الفريق وتوثيق العمل'], tasksEn: ['Translate needs into software designs', 'Build, test and improve applications', 'Work with a team and document decisions'] },
-    C02: { ar: 'حوّل البيانات الخام إلى معلومات تساعد على اتخاذ القرار.', en: 'Turn raw data into insights that support decisions.', tasksAr: ['تنظيف البيانات واستكشافها', 'إنشاء التقارير ولوحات المؤشرات', 'شرح النتائج لأصحاب القرار'], tasksEn: ['Clean and explore datasets', 'Build reports and dashboards', 'Explain findings to decision makers'] },
-    C03: { ar: 'استخدم التحليل والإحصاء لبناء نماذج تجيب عن أسئلة معقدة.', en: 'Use analytics and statistics to answer complex questions.', tasksAr: ['تهيئة البيانات وتحليلها', 'تطوير النماذج ومقارنة نتائجها', 'عرض النتائج وحدودها بوضوح'], tasksEn: ['Prepare and analyze data', 'Develop models and compare results', 'Communicate findings and limitations'] },
-    C04: { ar: 'طوّر حلولًا ذكية مسؤولة انطلاقًا من البيانات والمشكلة.', en: 'Build responsible AI solutions around real problems and data.', tasksAr: ['إعداد البيانات واختيار المنهج المناسب', 'تدريب النماذج وتقييمها', 'توثيق الأداء والقيود ومراقبتها'], tasksEn: ['Prepare data and select an approach', 'Train and evaluate models', 'Document, monitor and explain limitations'] },
-    C05: { ar: 'ساعد على حماية الأنظمة واكتشاف المخاطر والاستجابة لها.', en: 'Help protect systems by finding risks and responding to incidents.', tasksAr: ['مراجعة الأنظمة والسجلات الأمنية', 'تحليل التنبيهات وتحديد الأولوية', 'توثيق المخاطر والإجراءات المقترحة'], tasksEn: ['Review systems and security logs', 'Analyze alerts and prioritize incidents', 'Document risks and recommended actions'] },
-    C06: { ar: 'صمّم الشبكات وراقبها وحافظ على اتصالها وأمنها.', en: 'Design, monitor and secure reliable networks.', tasksAr: ['إعداد مكونات الشبكة واختبارها', 'تشخيص مشكلات الاتصال والأداء', 'تطبيق ضوابط الشبكة وتوثيقها'], tasksEn: ['Configure and test network components', 'Troubleshoot connectivity and performance', 'Apply and document network controls'] },
-    C07: { ar: 'نظّم البيانات في قواعد موثوقة وسهلة الإدارة والاسترجاع.', en: 'Organize data in dependable, maintainable databases.', tasksAr: ['تصميم هياكل البيانات والاستعلامات', 'حماية البيانات ومتابعة أدائها', 'التحقق من النسخ الاحتياطي والاستعادة'], tasksEn: ['Design data structures and queries', 'Protect data and monitor performance', 'Verify backups and recovery procedures'] },
-    C08: { ar: 'شغّل الأنظمة والخدمات التقنية وحافظ على استقرارها.', en: 'Operate technology services and keep them dependable.', tasksAr: ['إعداد الأنظمة والصلاحيات', 'متابعة الأعطال والاستجابة لها', 'تحسين التوثيق والنسخ الاحتياطي'], tasksEn: ['Configure systems and access', 'Monitor and respond to incidents', 'Improve documentation and backups'] },
-    C09: { ar: 'اربط احتياج العمل بالحلول والأنظمة المناسبة.', en: 'Connect business needs to practical systems and solutions.', tasksAr: ['جمع المتطلبات من أصحاب المصلحة', 'تحليل العمليات وتحديد فرص التحسين', 'توثيق الحل ومتابعة تنفيذه'], tasksEn: ['Gather stakeholder requirements', 'Analyze processes and identify improvements', 'Document solutions and support delivery'] },
+    C01: { ar: 'تحويل احتياجات الناس إلى تطبيقات موثوقة وسهلة الاستخدام.', en: 'Turn user needs into reliable, useful software.', tasksAr: ['تحليل الاحتياج وتصميم الحل البرمجي', 'بناء التطبيقات واختبارها وتحسينها', 'التعاون مع الفريق وتوثيق العمل'], tasksEn: ['Translate needs into software designs', 'Build, test and improve applications', 'Work with a team and document decisions'] },
+    C02: { ar: 'تحويل البيانات الخام إلى معلومات تساعد على اتخاذ القرار.', en: 'Turn raw data into insights that support decisions.', tasksAr: ['تنظيف البيانات واستكشافها', 'إنشاء التقارير ولوحات المؤشرات', 'شرح النتائج لأصحاب القرار'], tasksEn: ['Clean and explore datasets', 'Build reports and dashboards', 'Explain findings to decision makers'] },
+    C03: { ar: 'استخدام التحليل والإحصاء لبناء نماذج تجيب عن أسئلة معقدة.', en: 'Use analytics and statistics to answer complex questions.', tasksAr: ['تهيئة البيانات وتحليلها', 'تطوير النماذج ومقارنة نتائجها', 'عرض النتائج وحدودها بوضوح'], tasksEn: ['Prepare and analyze data', 'Develop models and compare results', 'Communicate findings and limitations'] },
+    C04: { ar: 'تطوير حلول ذكية مسؤولة انطلاقًا من البيانات والمشكلة.', en: 'Build responsible AI solutions around real problems and data.', tasksAr: ['إعداد البيانات واختيار المنهج المناسب', 'تدريب النماذج وتقييمها', 'توثيق الأداء والقيود ومراقبتها'], tasksEn: ['Prepare data and select an approach', 'Train and evaluate models', 'Document, monitor and explain limitations'] },
+    C05: { ar: 'حماية الأنظمة واكتشاف المخاطر والاستجابة لها.', en: 'Help protect systems by finding risks and responding to incidents.', tasksAr: ['مراجعة الأنظمة والسجلات الأمنية', 'تحليل التنبيهات وتحديد الأولوية', 'توثيق المخاطر والإجراءات المقترحة'], tasksEn: ['Review systems and security logs', 'Analyze alerts and prioritize incidents', 'Document risks and recommended actions'] },
+    C06: { ar: 'تصميم الشبكات ومراقبتها والحفاظ على اتصالها وأمنها.', en: 'Design, monitor and secure reliable networks.', tasksAr: ['إعداد مكونات الشبكة واختبارها', 'تشخيص مشكلات الاتصال والأداء', 'تطبيق ضوابط الشبكة وتوثيقها'], tasksEn: ['Configure and test network components', 'Troubleshoot connectivity and performance', 'Apply and document network controls'] },
+    C07: { ar: 'تنظيم البيانات في قواعد موثوقة وسهلة الإدارة والاسترجاع.', en: 'Organize data in dependable, maintainable databases.', tasksAr: ['تصميم هياكل البيانات والاستعلامات', 'حماية البيانات ومتابعة أدائها', 'التحقق من النسخ الاحتياطي والاستعادة'], tasksEn: ['Design data structures and queries', 'Protect data and monitor performance', 'Verify backups and recovery procedures'] },
+    C08: { ar: 'تشغيل الأنظمة والخدمات التقنية والحفاظ على استقرارها.', en: 'Operate technology services and keep them dependable.', tasksAr: ['إعداد الأنظمة والصلاحيات', 'متابعة الأعطال والاستجابة لها', 'تحسين التوثيق والنسخ الاحتياطي'], tasksEn: ['Configure systems and access', 'Monitor and respond to incidents', 'Improve documentation and backups'] },
+    C09: { ar: 'ربط احتياج العمل بالحلول والأنظمة المناسبة.', en: 'Connect business needs to practical systems and solutions.', tasksAr: ['جمع المتطلبات من أصحاب المصلحة', 'تحليل العمليات وتحديد فرص التحسين', 'توثيق الحل ومتابعة تنفيذه'], tasksEn: ['Gather stakeholder requirements', 'Analyze processes and identify improvements', 'Document solutions and support delivery'] },
 };
 
 export default function CareerScreen() {
     const [showMatchExplanation, setShowMatchExplanation] = useState(false);
+    const [showAllTitles, setShowAllTitles] = useState(false);
+    const [goalBusy, setGoalBusy] = useState(false);
+    const [goalError, setGoalError] = useState('');
     const router = useRouter();
     const { profile } = useSkillProfile();
+    const marketSkills = useMarketSkills();
     const personalState = usePersonalProfile();
     const certificationState = useProfessionalCertifications();
     const learningPlan = useLearningPlan();
@@ -44,7 +51,7 @@ export default function CareerScreen() {
     const t = (ar: string, english: string) => en ? english : ar;
     const params = useLocalSearchParams<{ id?: string }>();
     const career = jobPathById(params.id);
-    const careerMatch = getCareerMatches({ skillProfile: profile, personal: personalState.personal }).find(item => item.career_id === career?.id);
+    const careerMatch = getCareerMatches({ skillProfile: profile, personal: personalState.personal, marketSkills: marketSkills.confirmed }).find(item => item.career_id === career?.id);
 
     if (!career) {
         return (
@@ -59,10 +66,35 @@ export default function CareerScreen() {
         );
     }
 
-    const roleProfile = jobPathRequirementProfile(career.id);
-    const roleCertifications = certificationsByIds(roleProfile?.certificationIds ?? []);
+    // Adding or removing a certificate keeps the person on this page.
+    const toggleCertificateInPlan = async (id: string) => {
+      const planId = certificationPlanId(id);
+      await learningPlan.change(planId, !learningPlan.plan.includes(planId));
+    };
+    // Certifications of this title, from where to start to what comes after experience.
+    const pathCertifications = pathCertificationsFor(career.id);
+    const roleCertifications = pathCertifications.items.map(item => item.certification);
     const story = roleStories[career.baseCareerId] ?? roleStories.C01;
-    const gap = getSkillGapReport(career.id, profile?.skill_ids?.length ? profile.skill_ids : null);
+    // Titles of the same path family in a fixed order, so the chosen one stays where it was tapped.
+    const familyTitles = jobPaths.filter(path => familyIdForPath(path) === familyIdForPath(career));
+    const shownTitles = showAllTitles ? familyTitles : [...new Set([...familyTitles.slice(0, 2), career])];
+    const titleName = (path: typeof career) => en ? path.title : pathCareerTitle(path.id) ?? path.title;
+    // Switching the title updates this page in place: the required skills and the match follow it.
+    const switchTitle = (id: string) => { if (id !== career.id) router.setParams({ id }); };
+    // Concrete job-ad skills of this title (languages, tools), checked against the CV and confirmed skills.
+    const gap = marketSkillReport(career.id, profile, marketSkills.confirmed);
+    const openSkillGap = () => router.push({ pathname: '/readiness', params: { id: career.id } });
+    const confirmCareerGoal = async () => {
+        if (goalBusy) return;
+        setGoalBusy(true); setGoalError('');
+        try {
+            const saved = await saveCareerGoal(career.id);
+            personalState.setPersonal(saved);
+            openSkillGap();
+        } catch {
+            setGoalError(t('تعذر حفظ المسار. حاول مرة ثانية.', 'Could not save this path. Try again.'));
+        } finally { setGoalBusy(false); }
+    };
 
     return (
         <SafeAreaView style={styles.screen}>
@@ -81,71 +113,42 @@ export default function CareerScreen() {
                 <CareerPathSteps active={2} careerId={career.id} />
                 <Text style={[styles.eyebrow, en && styles.ltr]}>{t('المسار المقترح لك', 'YOUR RECOMMENDED DIRECTION')}</Text>
                 <Text style={styles.title}>
-                    {en ? career.title : careerTitles[career.id] ?? career.title}
+                    {en ? career.title : pathCareerTitle(career.id) ?? career.title}
                 </Text>
                 <Text style={[styles.heroDescription, en && styles.ltr]}>{en ? story.en : story.ar}</Text>
+                <View style={styles.tasksCard}>
+                    <Text style={[styles.sectionHeading, en && styles.ltr]}>{t('وش يكون في يومك؟', 'What you’ll do day to day')}</Text>
+                    {(en ? story.tasksEn : story.tasksAr).map(task => <View key={task} style={[styles.taskRow, en && styles.rowLtr]}><MasarakIcon name="check" size={18} color={colors.primary} /><Text style={[styles.taskText, en && styles.ltr]}>{task}</Text></View>)}
+                    <View style={styles.titlesDivider} />
+                    <View style={[styles.titleChips, en && styles.skillChipsLtr]}>
+                        <Text style={[styles.note, en && styles.ltr]}>{t('المسمّى الوظيفي:', 'Job title:')}</Text>
+                        {shownTitles.map(path => <Pressable key={path.id} accessibilityRole="button" accessibilityState={{ selected: path.id === career.id }} onPress={() => switchTitle(path.id)} style={[styles.titleChip, path.id === career.id && styles.titleChipCurrent]}><Text style={[styles.titleChipText, path.id === career.id && styles.titleChipTextCurrent, en && styles.ltr]}>{path.id === career.id ? `✓ ${titleName(path)}` : titleName(path)}</Text></Pressable>)}
+                        {familyTitles.length > shownTitles.length || showAllTitles ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: showAllTitles }} onPress={() => setShowAllTitles(value => !value)} style={styles.titleChip}><Text style={styles.titleChipText}>{showAllTitles ? t('إخفاء', 'Hide') : `+${familyTitles.length - shownTitles.length} ${t('أخرى', 'more')}`}</Text></Pressable> : null}
+                    </View>
+                    {familyTitles.length > 1 ? <Text style={[styles.note, en && styles.ltr]}>{t(`المهارات والتطابق تحت محسوبة لمسمّى «${titleName(career)}». اختيار مسمّى ثاني يحدّثها.`, `Skills and match below are for "${titleName(career)}". Pick another title to update them.`)}</Text> : null}
+                </View>
                 <View style={styles.scorePanel}>
-                    <View style={[styles.scoreMetrics, en && styles.rowLtr]}>
-                      <View style={styles.scoreMetric}>
-                        <Text style={[styles.scoreNumber, en && styles.ltr, { color: colors.contrastAccent }]}>{careerMatch?.score === null || careerMatch?.score === undefined ? '—' : `${careerMatch.score}%`}</Text>
-                        <Text style={[styles.scoreLabel, en && styles.ltr]}>{t('ملاءمة المسار', 'CAREER MATCH')}</Text>
-                      </View>
-                      <View style={styles.scoreDivider} />
-                      <View style={styles.scoreMetric}>
-                        <Text style={[styles.scoreNumber, en && styles.ltr]}>{gap.score === null ? '—' : `${gap.score}%`}</Text>
-                        <Text style={[styles.scoreLabel, en && styles.ltr]}>{t('تغطية الأساسيات', 'CORE SKILL READINESS')}</Text>
-                      </View>
-                    </View>
-                </View>
-                <View style={styles.tasksSection}>
-                    <Text style={[styles.sectionHeading, en && styles.ltr]}>{t('ماذا ستفعل؟', 'What you’ll do')}</Text>
-                    {(en ? story.tasksEn : story.tasksAr).map(task => <View key={task} style={[styles.taskRow, en && styles.rowLtr]}><MasarakIcon name="check" size={18} color={colors.primary} /><Text style={[styles.taskText, en && styles.ltr]}>{task}</Text></View>)}
-                </View>
-                <View style={styles.fitSection}>
-                    <View style={[styles.fitHeader, en && styles.rowLtr]}>
-                        <Text style={[styles.skillName, en && styles.ltr]}>{t('لماذا يناسبك هذا المسار؟', 'Why this fits')}</Text>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('شرح ملاءمة المسار الموزونة', 'Weighted career match explanation')}
-                            accessibilityHint={t('يعرض عوامل حساب نسبة الملاءمة', 'Shows the factors used to calculate career match')}
-                            accessibilityState={{ expanded: showMatchExplanation }}
-                            hitSlop={8}
-                            onPress={() => setShowMatchExplanation(value => !value)}
-                            style={({ pressed }) => [styles.infoButton, pressed && styles.infoPressed]}
-                        ><MasarakIcon name="info" size={16} color={colors.muted} /></Pressable>
-                    </View>
-                    {showMatchExplanation ? <View style={styles.fitDetails}>
-                        <Text style={[styles.fitTitle, en && styles.ltr]}>{t('ملاءمة المسار الموزونة', 'Weighted career match')}</Text>
-                        <Text style={[styles.note, en && styles.ltr]}>{t('تجمع النسبة أربعة عوامل بأوزانها. وهي إرشادية ولا تمثل احتمال قبول أو ضمان توظيف. أما تغطية المهارات الأساسية أعلاه فهي مقياس مستقل.', 'This score combines four weighted factors. It is guidance, not a hiring probability or guarantee. The core-skill coverage shown above is a separate measure.')}</Text>
-                        {careerMatch ? (['skills', 'interests', 'personality', 'education'] as const).map(key => {
-                            const labels = en ? { skills: 'Skills', interests: 'Interests', personality: 'Traits', education: 'Education' } : { skills: 'المهارات', interests: 'الاهتمامات', personality: 'السمات', education: 'التعليم' };
-                            return <View key={key} style={styles.breakdown}><View style={{ flex: 1 }}><Text style={[styles.note, en && styles.ltr]}>{labels[key]} · {careerMatch.breakdown[key]}% × {careerMatch.weights[key]}%</Text><View style={styles.track}><View style={[styles.trackFill, { width: `${careerMatch.breakdown[key]}%` }]} /></View></View><Text style={[styles.points, en && styles.ltr]}>{careerMatch.weightedPoints[key]} {t('نقطة', 'pts')}</Text></View>;
-                        }) : <Text style={[styles.note, en && styles.ltr]}>{t('أضيفي مهاراتك واهتماماتك وبيانات تعليمك لعرض العوامل.', 'Add your skills, interests and education to see the match factors.')}</Text>}
-                        {careerMatch?.matchedInterests.length ? <Text style={[styles.note, en && styles.ltr]}>{t('اهتمامات مرتبطة:', 'Related interests:')} {careerMatch.matchedInterests.join(en ? ', ' : '، ')}</Text> : null}
-                        {careerMatch?.matchedTraits.length ? <Text style={[styles.note, en && styles.ltr]}>{t('سمات مرتبطة:', 'Related traits:')} {careerMatch.matchedTraits.join(en ? ', ' : '، ')}</Text> : null}
-                    </View> : null}
-                </View>
-                <View style={[styles.tagsRow, en && styles.rowLtr]}>
-                    <View style={styles.tag}><Text style={[styles.tagText, en && styles.ltr]}>{career.stage === 'entry' ? t('توجيه للمبتدئين', 'Entry-level direction') : t('توجيه للمستوى المتقدم', 'Experienced direction')}</Text></View>
-                    <View style={styles.tag}><Text style={[styles.tagText, en && styles.ltr]}>{t('إرشاد مهني عام', 'Career guidance')}</Text></View>
+                  <View style={[styles.skillPanelHeader, en && styles.rowLtr]}>
+                    <Text style={[styles.confirmTitle, { color: colors.contrastOnPanel }, en && styles.ltr]}>{t('مهاراتك مقابل المطلوب', 'Your skills vs requirements')}</Text>
+                    <Text style={[styles.skillPanelCount, en && styles.ltr]}>{gap.matchedCore.length} {t('من', 'of')} {gap.matchedCore.length + gap.missingCore.length}</Text>
+                  </View>
+                  <View style={[styles.segmentTrack, en && styles.rowLtr]}>{gap.matchedCore.concat(gap.missingCore).map((skill, index) => <View key={skill.skill_id} style={[styles.segment, index < gap.matchedCore.length ? styles.segmentMatched : styles.segmentMissing]} />)}</View>
+                  <View style={[styles.skillChips, en && styles.skillChipsLtr]}>
+                    {gap.matchedCore.map(skill => <View key={skill.skill_id} style={styles.skillChipMatched}><Text style={[styles.skillChipMatchedText, en && styles.ltr]}>✓ {marketRowLabel(skill, en)}</Text></View>)}
+                    {gap.missingCore.map(skill => <View key={skill.skill_id} style={styles.skillChipMissing}><Text style={[styles.skillChipMissingText, en && styles.ltr]}>{marketRowLabel(skill, en)}</Text></View>)}
+                  </View>
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMatchExplanation }} onPress={() => setShowMatchExplanation(true)}><Text style={[styles.modalLink, { color: colors.contrastAccent }, en && styles.ltr]}>{t('ⓘ كيف حسبنا التطابق؟', 'ⓘ How we calculated this')}</Text></Pressable>
                 </View>
 
-                <View style={styles.nextStepCard}>
-                    <View style={styles.nextStepCopy}>
-                        <Text style={[styles.nextStepTitle, en && styles.ltr]}>{t('الخطوة التالية: قارني مهاراتك', 'Next: compare your skills')}</Text>
-                        <Text style={[styles.note, en && styles.ltr]}>{t('شاهدي المهارات المتوفرة وما يحتاج إلى تطوير لهذا المسار.', 'See which role skills you have and what to build next.')}</Text>
-                    </View>
-                    <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => router.push({ pathname: '/readiness', params: { id: career.id } })}>
-                        <Text style={styles.primaryButtonText}>{t('عرض فجوة المهارات', 'View skill gap')}  →</Text>
-                    </Pressable>
-                </View>
-
-                <CareerMarketInsights careerId={career.baseCareerId} />
-
-                <DisclosureCard title={t('الشهادات المهنية', 'Professional certifications')} subtitle={t('اقتراحات اختيارية لهذا المسار', 'Optional suggestions for this path')} summary={roleCertifications.length ? `${roleCertifications.length} ${t('خيارات · تكفي شهادة واحدة', 'options · one is enough')}` : t('لا توجد شهادة ذات أولوية', 'No priority certification')} status={roleCertifications.length ? t('اختياري', 'Optional') : t('لا إجراء', 'None')}>
-                    <Text style={[styles.note, en && styles.ltr]}>{t('هذه خيارات اختيارية للمسار. اختاري شهادة واحدة مناسبة إن رغبتِ؛ راجعي متطلباتها الرسمية قبل إضافتها إلى خطتك.', 'These are optional path suggestions. Choose one relevant certification if you want, and check its official requirements before adding it to your plan.')}</Text>
+                <DisclosureCard title={t('الشهادات المهنية', 'Professional certifications')} subtitle={t('المطلوبة في إعلانات هذا المسمى', 'Asked for in ads for this title')} summary={roleCertifications.length ? `${roleCertifications.length} ${t('خيارات · تكفي شهادة واحدة', 'options · one is enough')}` : t('لا توجد شهادة ذات أولوية', 'No priority certification')} status={roleCertifications.length ? t('اختياري', 'Optional') : t('لا إجراء', 'None')}>
+                    {pathCertifications.note ? <Text style={[styles.certPathNote, en && styles.ltr]}>{en ? pathCertifications.note.en : pathCertifications.note.ar}</Text> : null}
+                    {roleCertifications.length ? <Text style={[styles.note, en && styles.ltr]}>{t('مرتبة من الأسهل للبداية إلى ما يأتي بعد الخبرة، وتكفي شهادة واحدة مناسبة. الأسعار والشروط تتغير، فراجع الصفحة الرسمية قبل التسجيل.', 'Ordered from where to start to what comes after experience; one relevant certification is enough. Prices and requirements change, so check the official page before registering.')}</Text> : null}
                     {certificationState.error ? <Pressable onPress={() => void certificationState.reload()}><Text style={[styles.link, en && styles.ltr]}>{certificationState.error} {t('اضغط لإعادة التحميل.', 'Tap to reload.')}</Text></Pressable> : null}
-                    {roleCertifications.map(certificate => {
+                    {certificationTierOrder.map(tier => {
+                      const tierItems = pathCertifications.items.filter(item => item.tier === tier);
+                      return tierItems.length ? <View key={tier} style={styles.certTierGroup}>
+                        <Text style={[styles.certTier, en && styles.ltr]}>{certificationTierLabel(tier, en)}</Text>
+                        {tierItems.map(({ certification: certificate }) => {
                         const achieved = certificationState.achieved.includes(certificate.id);
                         const display = professionalCertificationCopy(certificate, en);
                         return <View key={certificate.id} style={styles.certificate}>
@@ -154,12 +157,22 @@ export default function CareerScreen() {
                             <Text style={[styles.note, en && styles.ltr]}>{display.cost}</Text>
                             <Text style={[styles.note, en && styles.ltr]}>{display.note}</Text>
                             <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(certificate.url)}><Text style={[styles.link, en && styles.ltr]}>{t('صفحة الشهادة الرسمية', 'Official certification page')}</Text></Pressable>
-                            <Pressable accessibilityRole="button" disabled={!learningPlan.ready || learningPlan.busy} style={styles.certButton} onPress={() => void learningPlan.change(certificationPlanId(certificate.id), !learningPlan.plan.includes(certificationPlanId(certificate.id)))}><Text style={styles.certButtonText}>{learningPlan.plan.includes(certificationPlanId(certificate.id)) ? `✓ ${t('في خطة تعلمي — إزالة', 'In my plan — remove')}` : `＋ ${t('أضف الشهادة إلى خطة تعلمي', 'Add certification to my plan')}`}</Text></Pressable>
+                            <Pressable accessibilityRole="button" disabled={!learningPlan.ready || learningPlan.busy} style={styles.certButton} onPress={() => void toggleCertificateInPlan(certificate.id)}><Text style={styles.certButtonText}>{learningPlan.plan.includes(certificationPlanId(certificate.id)) ? `✓ ${t('في خطة تعلمي — إزالة', 'In my plan — remove')}` : `＋ ${t('أضف الشهادة إلى خطة تعلمي', 'Add certification to my plan')}`}</Text></Pressable>
                             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: achieved, disabled: !certificationState.ready || certificationState.busy }} disabled={!certificationState.ready || certificationState.busy} style={[styles.certButton, achieved && styles.certButtonDone]} onPress={() => void certificationState.change(certificate.id, !achieved)}><Text style={styles.certButtonText}>{achieved ? `✓ ${t('حصلت على هذه الشهادة', 'Certification earned')}` : `□ ${t('حصلت على هذه الشهادة', 'Mark certification earned')}`}</Text></Pressable>
                         </View>;
+                        })}
+                      </View> : null;
                     })}
                 </DisclosureCard>
             </ScrollView>
+            <View style={styles.stickyFooter}>
+              {goalError ? <Text accessibilityRole="alert" style={[styles.goalError, en && styles.ltr]}>{goalError}</Text> : null}
+              <Pressable accessibilityRole="button" disabled={goalBusy} style={[styles.primaryButton, goalBusy && styles.disabledButton]} onPress={() => personalState.personal?.careerGoal === career.id ? openSkillGap() : void confirmCareerGoal()}>
+                <Text style={styles.primaryButtonText}>{goalBusy ? t('جارٍ الحفظ…', 'Saving…') : t('اختيار هذا المسار', 'Choose this path')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/careers')}><Text style={[styles.confirmSecondaryText, en && styles.ltr]}>{t('مقارنة بمسار آخر', 'Compare another path')}</Text></Pressable>
+            </View>
+            <ScoreExplanationSheet visible={showMatchExplanation} onClose={() => setShowMatchExplanation(false)} match={careerMatch} />
         </SafeAreaView>
     );
 }
@@ -168,7 +181,7 @@ const styles = createAdaptiveStyles(() => ({
     screen: { flex: 1, backgroundColor: colors.background },
     content: {
         width: '100%',
-        maxWidth: 520,
+        maxWidth: 440,
         alignSelf: 'center',
         paddingHorizontal: 18,
         paddingTop: 10,
@@ -189,6 +202,13 @@ const styles = createAdaptiveStyles(() => ({
     },
     heroDescription: { color: colors.muted, fontSize: 15, lineHeight: 23, textAlign: 'right', marginTop: -4 },
     tasksSection: { gap: 10, paddingTop: 2, paddingBottom: 2 },
+    titlesDivider: { height: 1, backgroundColor: colors.border, marginVertical: 2 },
+    titleChips: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', gap: 7 },
+    titleChip: { minHeight: 32, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.soft, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 5 },
+    titleChipCurrent: { borderColor: colors.primary, backgroundColor: colors.mint },
+    titleChipText: { color: colors.ink, fontSize: 12, textAlign: 'right' },
+    titleChipTextCurrent: { color: colors.primary, fontWeight: '700' },
+    tasksCard: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 16, gap: 11 },
     sectionHeading: { color: colors.navy, fontSize: 18, lineHeight: 25, fontWeight: '700', textAlign: 'right' },
     taskRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: 10, minHeight: 27 },
     taskText: { flex: 1, color: colors.ink, fontSize: 15, lineHeight: 23, textAlign: 'right' },
@@ -228,7 +248,33 @@ const styles = createAdaptiveStyles(() => ({
         textAlign: 'right',
     },
     breakdown: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-    scorePanel: { minHeight: 96, backgroundColor: colors.contrastPanel, borderRadius: 18, padding: 16, justifyContent: 'center' },
+    factorCopy: { flex: 1, gap: 3 },
+    factorLabel: { color: colors.ink, fontSize: 13, lineHeight: 20, fontWeight: '600', textAlign: 'right' },
+    formulaBox: { backgroundColor: colors.mint, borderRadius: 13, padding: 12, gap: 7 },
+    formulaText: { color: colors.ink, fontSize: 12, lineHeight: 19, textAlign: 'right' },
+    totalFormula: { color: colors.primary, fontSize: 14, lineHeight: 22, fontWeight: '800', textAlign: 'right' },
+    scorePanel: { backgroundColor: colors.contrastPanel, borderRadius: 18, padding: 16, gap: 12 },
+    skillPanelHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+    skillPanelCount: { color: colors.contrastAccent, fontSize: 14, fontWeight: '800', textAlign: 'right' },
+    segmentTrack: { flexDirection: 'row-reverse', gap: 5 },
+    segment: { flex: 1, height: 6, borderRadius: 5 },
+    segmentMatched: { backgroundColor: colors.contrastAccent },
+    segmentMissing: { backgroundColor: 'rgba(255,255,255,0.22)' },
+    skillChips: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 },
+    skillChipsLtr: { flexDirection: 'row' },
+    skillChipMatched: { backgroundColor: colors.contrastAccent, borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7 },
+    skillChipMatchedText: { color: colors.contrastPanel, fontSize: 12, lineHeight: 17, fontWeight: '700', textAlign: 'right' },
+    skillChipMissing: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: 16, paddingHorizontal: 11, paddingVertical: 7 },
+    skillChipMissingText: { color: colors.contrastOnPanel, fontSize: 12, lineHeight: 17, textAlign: 'right' },
+    modalLink: { color: colors.primary, fontSize: 13, lineHeight: 20, fontWeight: '700', textAlign: 'right' },
+    stickyFooter: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border, gap: 4 },
+    modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(8,18,24,0.56)' },
+    modalDismiss: { flex: 1 },
+    bottomSheet: { backgroundColor: colors.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 18, paddingBottom: 28, gap: 13 },
+    sheetHandle: { width: 44, height: 4, borderRadius: 3, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 2 },
+    factorRow: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: colors.border },
+    missingProfile: { backgroundColor: colors.warningSurface, borderColor: colors.warningBorder, borderWidth: 1, borderRadius: 14, padding: 12, gap: 7 },
+    missingText: { color: colors.ink, fontSize: 13, lineHeight: 20, textAlign: 'right' },
     scoreMetrics: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-around', gap: 10 },
     scoreMetric: { flex: 1, alignItems: 'center', gap: 4 },
     scoreDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.contrastOnPanel, opacity: 0.22 },
@@ -241,15 +287,20 @@ const styles = createAdaptiveStyles(() => ({
     fitDetails: { gap: 9, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 11 },
     fitTitle: { color: colors.ink, fontSize: 15, lineHeight: 22, fontWeight: '700', textAlign: 'right' },
     tagsRow: { flexDirection: 'row-reverse', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-    nextStepCard: { backgroundColor: colors.mint, borderRadius: 17, padding: 14, gap: 12 },
-    nextStepCopy: { gap: 3 },
-    nextStepTitle: { color: colors.ink, fontSize: 16, lineHeight: 23, fontWeight: '700', textAlign: 'right' },
+    confirmCard: { gap: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary, borderRadius: 17, padding: 14 },
+    confirmTitle: { color: colors.ink, fontSize: 16, lineHeight: 23, fontWeight: '700', textAlign: 'right' },
+    confirmSecondary: { minHeight: 42, justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 12, paddingHorizontal: 12 },
+    confirmSecondaryText: { color: colors.primary, fontSize: 13, lineHeight: 19, fontWeight: '600', textAlign: 'center' },
+    goalError: { color: colors.error, fontSize: 13, lineHeight: 20, textAlign: 'right' },
     tag: { backgroundColor: colors.mint, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 },
     tagText: { color: colors.primary, fontSize: 12, lineHeight: 18, fontWeight: '600' },
     points: { color: colors.primary, fontSize: 15, fontWeight: '700' },
     track: { height: 5, borderRadius: 3, backgroundColor: colors.track, overflow: 'hidden', marginTop: 5 },
     trackFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 3 },
     certificate: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, borderRadius: 14, padding: 16, gap: 7 },
+    certTierGroup: { gap: 8 },
+    certTier: { color: colors.primary, fontSize: 13, fontWeight: '800', textAlign: 'right', marginTop: 4 },
+    certPathNote: { color: colors.ink, fontSize: 13, lineHeight: 21, textAlign: 'right', backgroundColor: colors.mint, borderRadius: 12, padding: 12 },
     gapSummary: { flexDirection: 'row-reverse', alignItems: 'stretch', justifyContent: 'space-between', gap: 12, backgroundColor: colors.mint, borderRadius: 15, padding: 14 },
     gapSummaryItem: { flex: 1, gap: 4 },
     gapSummaryNumber: { color: colors.primary, fontSize: 20, lineHeight: 26, fontWeight: '800', textAlign: 'right' },

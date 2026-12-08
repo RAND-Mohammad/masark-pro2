@@ -96,17 +96,18 @@ test('weighted personality and education signals affect career fit without chang
 });
 
 test('Home and Careers explain weighted path fit separately from readiness', () => {
+  // Both screens rank paths by fit; Home shows readiness from its own calculation.
   for (const screen of ['home', 'careers']) {
     const source = fs.readFileSync(path.join(root, `src/app/${screen}.tsx`), 'utf8');
-    assert.match(source, /<CareerCard/);
     assert.match(source, /getCareerMatches/);
-    assert.match(source, /الجاهزية|readiness/);
     assert.doesNotMatch(source, /عند تساوي الجاهزية فقط/);
   }
+  const home = fs.readFileSync(path.join(root, 'src/app/home.tsx'), 'utf8');
+  assert.match(home, /calculateCareerReadiness/);
   const careers = fs.readFileSync(path.join(root, 'src/app/careers.tsx'), 'utf8');
-  assert.match(careers, /المهارات 50%، الاهتمامات 20%، السمات 15%، والتعليم 15%/);
-  assert.match(careers, /الاهتمامات لا تزيد نسبة تغطية المهارات/);
+  assert.match(careers, /<CareerCard/);
+  assert.match(careers, /نسبة التطابق تنحسب من مهاراتك/);
   const card = fs.readFileSync(path.join(root, 'src/components/career-card.tsx'), 'utf8');
-  assert.match(card, /career\.matchedInterests\.length > 0/);
-  assert.match(card, /اهتمامات متطابقة/);
+  assert.match(card, /matchedInterests\.length/);
+  assert.match(card, /يناسب اهتمامك/);
 });

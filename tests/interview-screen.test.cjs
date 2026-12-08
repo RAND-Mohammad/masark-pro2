@@ -3,50 +3,108 @@ const assert = require('node:assert/strict');
 const screen = require('./helpers/auth-screen-harness.cjs');
 const { interviewQuestions } = require('../src/data/interview-bank.mjs');
 const text = node => Array.isArray(node) ? node.map(text).join('') : node && typeof node === 'object' ? text(node.props?.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '';
-function fixture(signedIn) {
-  const submissions = [], removals = [];
-  const result = { id: 'synthetic-result', careerId: 'C01', questionId: 'C01-api', question: interviewQuestions('C01', 'en')[0].prompt,
-    answer: 'I use validation, test each endpoint and handle every error.', language: 'en', score: 100, mode: 'local',
-    feedback: 'Limited local rubric, not correctness or hiring readiness.', strengths: ['validation'], improvements: [], createdAt: '2026-10-19T12:00:00Z' };
+
+// The interview screen as a conversation: setup → one question at a time → feedback → report.
+function fixture(signedIn, goal = 'job-software-developer') {
+  const submissions = [], planChanges = [], hookCalls = [];
+  const plan = { plan: [], ready: true, busy: false, error: '', change: async (id, add) => { planChanges.push([id, add]); plan.plan = add ? [...plan.plan, id] : plan.plan.filter(item => item !== id); } };
+  const scores = [80, 40, 30];
   const state = { history: [], result: null, aiConfigured: false, loading: false, busy: false, error: '', signedIn,
-    submit: async (...args) => submissions.push(args), remove: async id => removals.push(id) };
+    generate: async () => null, remove: async () => {} };
+  state.submit = async (questionId, answer, useAi, consent) => {
+    submissions.push([questionId, answer, useAi, consent]);
+    const question = interviewQuestions('C01', 'ar', 'software').find(item => item.id === questionId);
+    const score = scores[submissions.length - 1] ?? 50;
+    const matched = Math.round(question.concepts.length * score / 100);
+    return { id: `result-${submissions.length}`, careerId: 'C01', questionId, question: question.prompt, answer, language: 'ar', mode: 'local', score,
+      feedback: 'تقييم محلي محدود.', strengths: question.concepts.slice(0, matched), improvements: question.concepts.slice(matched), createdAt: '2026-12-05T12:00:00Z' };
+  };
   const h = screen('src/app/interview.tsx', { moduleOverrides: {
-    '../hooks/use-interview': { useInterview: (careerId, language) => ({ ...state, questions: interviewQuestions(careerId, language) }) },
-    '../hooks/use-personal-profile': { usePersonalProfile: () => ({ ready: true, personal: null, error: '' }) },
+    '../hooks/use-interview': { useInterview: (careerId, language, role) => { hookCalls.push([careerId, language, role]); return { ...state, questions: interviewQuestions(careerId, language, role) }; } },
+    '../hooks/use-personal-profile': { usePersonalProfile: () => ({ ready: true, personal: goal ? { careerGoal: goal } : null, error: '' }) },
+    '../hooks/use-learning-plan': { useLearningPlan: () => plan },
     '../components/cloud-card': { CloudCard: () => null },
   } });
-  return { h, state, result, submissions, removals };
+  const find = (predicate, nodes) => nodes.find(n => n.type === 'Pressable' && predicate(n));
+  const tap = predicate => h.act(nodes => { const node = find(predicate, nodes); if (!node || node.props.disabled) throw new Error('Missing control'); node.props.onPress(); });
+  return { h, state, submissions, planChanges, hookCalls, tap, find };
 }
-test('guest preview is real bilingual curated content, sign-in gates evaluation, and input direction changes', async () => {
-  const { h } = fixture(false); await h.flush();
+
+test('guest can open the interview and read the first question, but answering asks for sign-in; English switches the copy', async () => {
+  const { h, hookCalls } = fixture(false); await h.flush();
   assert.match(h.text(), /ليست من بنك شركة/);
-  await h.fill('إجابتك', 'هذه إجابة تجريبية طويلة بما يكفي.');
-  assert.equal(h.button('قيّم إجابتي محليًا').props.disabled, true);
+  assert.deepEqual(hookCalls.at(-1), ['C01', 'ar', 'software']);
+  await h.press('بدء المقابلة');
+  assert.match(h.text(), /أهلًا بك/);
+  assert.match(h.text(), /سؤال 1 من 5/);
+  assert.equal(h.input('الإجابة'), undefined);
   await h.press('تسجيل الدخول أو إنشاء حساب');
   assert.equal(h.routes.at(-1).pathname, '/account');
-  await h.press('English');
-  assert.match(h.text(), /not company interview questions/);
-  assert.equal(h.input('Your answer').props.value, '');
-  assert.ok(JSON.stringify(h.input('Your answer').props.style).includes('"writingDirection":"ltr"'));
+  h.dispose();
+  const english = fixture(false); await english.h.flush();
+  await english.h.press('English');
+  assert.match(english.h.text(), /not company interview questions/);
+  english.h.dispose();
+});
+
+test('a technical interview asks role questions one by one, shows feedback, skips, and ends with a report that adds a weak skill without leaving', async () => {
+  const { h, submissions, planChanges, tap, find } = fixture(true); await h.flush();
+  await tap(n => n.props.accessibilityRole === 'radio' && text(n).startsWith('تقنية'));
+  await tap(n => n.props.accessibilityLabel === '3 أسئلة');
+  assert.match(h.text(), /مقابلة تقنية · 3 أسئلة/);
+  await h.press('بدء المقابلة');
+  const questions = interviewQuestions('C01', 'ar', 'software');
+  assert.match(h.text(), /سؤال 1 من 3/);
+  const first = questions.find(item => h.text().includes(item.prompt));
+  assert.ok(first && first.id.startsWith('C01-software-') && first.type === 'technical');
+  await h.advance(65000);
+  assert.match(h.text(), /01:05/);
+
+  await h.press('تلميح');
+  assert.match(h.text(), /أفكار قد تساعد/);
+  await h.fill('الإجابة', 'قصيرة');
+  assert.equal(find(n => n.props.accessibilityLabel === 'إرسال الإجابة', h.nodes()).props.disabled, true);
+  await h.fill('الإجابة', 'أبدأ بفهم المتطلبات ثم أكتب اختبارات للحالات الحدية.');
+  await tap(n => n.props.accessibilityLabel === 'إرسال الإجابة');
+  assert.deepEqual(submissions[0], [first.id, 'أبدأ بفهم المتطلبات ثم أكتب اختبارات للحالات الحدية.', false, false]);
+  assert.match(h.text(), /أبدأ بفهم المتطلبات/);
+
+  await tap(n => String(n.props.accessibilityLabel).startsWith('الملاحظات'));
+  assert.match(h.text(), /إجابة قوية/);
+  assert.match(h.text(), /ظهر في الإجابة/);
+  await h.press('متابعة المقابلة');
+  await h.press('السؤال التالي');
+  assert.match(h.text(), /سؤال 2 من 3/);
+  await h.press('تخطي السؤال');
+  assert.match(h.text(), /سؤال 3 من 3/);
+  await h.fill('الإجابة', 'إجابة ضعيفة لكنها أطول من عشرة أحرف.');
+  await tap(n => n.props.accessibilityLabel === 'إرسال الإجابة');
+  const routes = h.routes.length;
+  await h.press('عرض التقرير');
+
+  assert.match(h.text(), /انتهت المقابلة · تقنية · 3 أسئلة/);
+  assert.match(h.text(), /تم تخطيه/);
+  assert.match(h.text(), /تدريب على الأسئلة الأضعف \(2\)/);
+  const add = find(n => String(n.props.accessibilityLabel).startsWith('إضافة '), h.nodes());
+  assert.ok(add, 'weak skill can be added to the plan');
+  await h.act(() => add.props.onPress());
+  assert.equal(planChanges.length, 1); assert.equal(planChanges[0][1], true);
+  assert.equal(h.routes.length, routes, 'adding a skill keeps the report open');
+  assert.match(h.text(), /✓ في خطتي/);
+  await h.press('مقابلة جديدة');
+  assert.match(h.text(), /نوع المقابلة/);
   h.dispose();
 });
-test('real screen handlers submit local-only, prevent stale feedback, clear a changed question and confirm history deletion', async () => {
-  const { h, state, result, submissions, removals } = fixture(true);
-  await h.flush(); await h.press('English');
-  await h.fill('Your answer', result.answer);
-  await h.press('Evaluate locally');
-  assert.deepEqual(Array.from(submissions[0]), ['C01-api', result.answer, false, false]);
-  await h.act(() => { state.result = result; state.history = [result]; });
-  assert.match(h.text(), /Limited local rubric/);
-  const next = interviewQuestions('C01', 'en')[1];
-  await h.act(nodes => nodes.find(n => n.type === 'Pressable' && n.props.accessibilityState?.selected === false && JSON.stringify(n.props.children).includes(next.prompt)).props.onPress());
-  assert.equal(h.input('Your answer').props.value, '');
-  assert.equal(h.text().includes(result.feedback), false);
-  await h.act(nodes => nodes.find(n => n.type === 'Pressable' && text(n).includes('100/100')).props.onPress());
-  await h.press('Delete this result');
-  assert.equal(removals.length, 0);
-  assert.match(h.text(), /Permanently remove/);
-  await h.press('Confirm delete');
-  assert.deepEqual(removals, [result.id]);
+
+test('without a chosen path nothing is preselected: the job list is open and the interview cannot start yet', async () => {
+  const { h, hookCalls } = fixture(true, null); await h.flush();
+  assert.deepEqual(hookCalls.at(-1), ['', 'ar', null]);
+  assert.match(h.text(), /ما فيه مسار محدد/);
+  assert.match(h.text(), /اختيار المسار أولًا/);
+  assert.equal(h.button('بدء المقابلة').props.disabled, true);
+  assert.ok(h.input('ابحث عن مسمى وظيفي'));
+  await h.act(nodes => nodes.find(n => n.type === 'Pressable' && text(n) === 'محلل أمن سيبراني').props.onPress());
+  assert.equal(hookCalls.at(-1)[0], 'C05');
+  assert.equal(h.button('بدء المقابلة').props.disabled, false);
   h.dispose();
 });
