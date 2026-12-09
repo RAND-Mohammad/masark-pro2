@@ -12,9 +12,6 @@ import { AppPreferencesProvider, useAppPreferences } from '../contexts/app-prefe
 import { refreshLearningResources } from '../utils/learning-resource-sync';
 import { AdminRequestError, adminRequest } from '../utils/admin-api';
 
-// Routes that do not need a signed-in user. Kept outside the component so the effect below does not re-run on every render.
-const publicRoutes = ['/', '/onboarding', '/account', '/auth-callback', '/reset-password', '/privacy'];
-
 function AppScreens() {
   const pathname = usePathname();
   const router = useRouter();
@@ -24,6 +21,7 @@ function AppScreens() {
   const en = language === 'en';
   const accessToken = auth.session?.access_token;
   const tablessRoutes = ['/', '/onboarding', '/account', '/auth-callback', '/reset-password', '/delete-account', '/profile-setup', '/choose-goal', '/privacy'];
+  const publicRoutes = ['/', '/onboarding', '/account', '/auth-callback', '/reset-password', '/privacy'];
   const [adminRouteCheck, setAdminRouteCheck] = useState<{ token: string; status: 'admin' | 'regular' | 'unavailable' } | null>(null);
   const [dismissedAdminNotice, setDismissedAdminNotice] = useState<string | null>(null);
   useEffect(() => { void refreshLearningResources(); }, []);

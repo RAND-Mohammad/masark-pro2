@@ -55,3 +55,15 @@ export function changeSkillLearningStep(id: string, index: number, checked: bool
 export function recordSkillLearningSession(id: string) {
   return updateSkillProgress(id, current => ({ ...current, sessions: [...current.sessions, new Date().toISOString()].slice(-100) }));
 }
+
+export function clearSkillLearningProgress() {
+  const scope = captureDataScope();
+  const operation = pending.then(async () => {
+    scope.assertCurrent();
+    await AsyncStorage.setItem(SKILL_LEARNING_PROGRESS_KEY, JSON.stringify({}));
+    scope.assertCurrent();
+    return {} as SkillLearningProgress;
+  });
+  pending = operation.catch(() => undefined);
+  return operation;
+}

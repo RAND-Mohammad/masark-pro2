@@ -9,6 +9,7 @@ import { usePersonalProfile } from '../hooks/use-personal-profile';
 import { useSkillProfile } from '../hooks/use-skill-profile';
 import { jobPathById } from '../constants/job-paths';
 import { pathCareerTitle } from '../utils/path-labels';
+import { cityLabel, institutionLabel, majorLabel, studyStatusLabel } from '../utils/profile-labels';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -25,10 +26,10 @@ export default function ProfileScreen() {
     || (typeof auth.session?.user.user_metadata?.display_name === 'string' ? auth.session.user.user_metadata.display_name.trim() : '');
   const name = savedName || text('ملفي المهني', 'Professional profile');
   const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toLocaleUpperCase() ?? '').join('') || 'M';
-  const studentSummary = [personalState.personal?.studyStatus, personalState.personal?.major, personalState.personal?.city]
-    .map(value => value?.trim()).filter(Boolean).join(' · ');
+  const studentSummary = [studyStatusLabel(personalState.personal?.studyStatus, en), majorLabel(personalState.personal?.major, en), cityLabel(personalState.personal?.city, en)]
+    .filter(Boolean).join(' · ');
   const educationSummary = [
-    personalState.personal?.institution?.trim(),
+    institutionLabel(personalState.personal?.institution, en),
     personalState.personal?.graduationYear ? text(`دفعة ${personalState.personal.graduationYear}`, `Class of ${personalState.personal.graduationYear}`) : '',
   ].filter(Boolean).join(' · ');
   const reviewedSkills = profileState.profile?.skill_ids.length ?? 0;

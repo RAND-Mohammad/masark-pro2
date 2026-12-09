@@ -38,3 +38,15 @@ export function changeLearningResource(id: string, completed: boolean): Promise<
   pending = operation.catch(() => undefined);
   return operation;
 }
+
+export function clearLearningProgress(): Promise<LearningProgress> {
+  const scope = captureDataScope();
+  const operation = pending.then(async () => {
+    scope.assertCurrent();
+    await AsyncStorage.setItem(LEARNING_PROGRESS_KEY, JSON.stringify({}));
+    scope.assertCurrent();
+    return {} as LearningProgress;
+  });
+  pending = operation.catch(() => undefined);
+  return operation;
+}

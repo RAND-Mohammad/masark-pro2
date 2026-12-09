@@ -56,3 +56,15 @@ export function saveCareerGoal(careerGoal: string): Promise<PersonalProfile> {
   });
   pending = task.catch(() => undefined); return task;
 }
+// Used by the full CV delete: forget the chosen path, keep the other personal details.
+export function clearCareerGoal(): Promise<PersonalProfile | null> {
+  const scope = captureDataScope();
+  const task = pending.then(async () => {
+    scope.assertCurrent();
+    const current = await readPersonalProfile(); scope.assertCurrent();
+    if (!current) return null;
+    const next = parsePersonalProfile({ ...current, careerGoal: null });
+    await AsyncStorage.setItem(PERSONAL_PROFILE_KEY, JSON.stringify(next)); scope.assertCurrent(); return next;
+  });
+  pending = task.catch(() => undefined); return task;
+}

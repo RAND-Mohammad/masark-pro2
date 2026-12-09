@@ -55,3 +55,11 @@ supabase/functions/.env
 supabase/functions/.env.*
 !supabase/functions/.env.example
 /generated-artifacts/
+
+# Local scratch: test exports and browser profiles (cookies), never pushed
+/tmp/
+
+# Local agent notes and generated handoff files
+/.agents/
+/output/
+/reports/*.pdf

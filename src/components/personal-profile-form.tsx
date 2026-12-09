@@ -9,6 +9,7 @@ import { readSkillProfile } from '../utils/skill-profile';
 import { careerTitles } from '../utils/career-matches';
 import { jobPaths } from '../constants/job-paths';
 import { mergeCvEducation } from '../utils/profile-education';
+import { institutionLabel, majorLabel, studyStatusLabel } from '../utils/profile-labels';
 import { DisclosureCard } from './disclosure-card';
 import { useAppPreferences } from '../contexts/app-preferences-context';
 
@@ -66,8 +67,8 @@ export function PersonalProfileForm({ startEditing = false, onEdit, onSaved }: P
     { key: 'studyStatus', label: en ? 'Study status' : 'حالة الدراسة', placeholder: en ? 'For example, currently studying or graduated' : 'مثل أدرس حاليًا أو متخرج' },
     { key: 'studyDates', label: en ? 'Study dates' : 'فترة الدراسة', placeholder: en ? 'Dates as shown on your CV' : 'الفترة كما وردت في سيرتك' },
   ];
-  const displayMajor = en ? academicPrograms.find(program => program.title === profile.major)?.englishTitle ?? profile.major : profile.major;
-  const summary = [displayMajor, profile.institution, profile.studyStatus || profile.education].filter(Boolean).join(' · ') || (en ? 'Add your education and basic details when you are ready.' : 'أضيفي تعليمك وبياناتك الأساسية عند استعدادك.');
+  const displayMajor = majorLabel(profile.major, en);
+  const summary = [displayMajor, institutionLabel(profile.institution, en), studyStatusLabel(profile.studyStatus, en) || profile.education].filter(Boolean).join(' · ') || (en ? 'Add your education and basic details when you are ready.' : 'أضيفي تعليمك وبياناتك الأساسية عند استعدادك.');
   const hasProfileDetails = Boolean(profile.name || profile.institution || profile.education || profile.major);
   return <DisclosureCard title={en ? 'Personal profile' : 'ملفي الشخصي'} subtitle={en ? 'Education and interests' : 'التعليم والاهتمامات'} summary={ready ? summary : en ? 'Loading profile' : 'جارٍ تحميل الملف'} status={ready ? hasProfileDetails ? en ? 'Added' : 'مضاف' : en ? 'Optional' : 'اختياري' : undefined} statusTone={hasProfileDetails ? 'success' : 'neutral'} actionLabel={ready && !editing ? en ? 'Edit' : 'تعديل' : undefined} onAction={() => { setMessage(''); if (onEdit) onEdit(); else setEditing(true); }} defaultExpanded={startEditing}>
     {!ready ? <ActivityIndicator color={colors.primary} /> : editing ? <>
@@ -91,7 +92,7 @@ export function PersonalProfileForm({ startEditing = false, onEdit, onSaved }: P
       <Pressable disabled={busy} accessibilityRole="button" style={ui.button} onPress={() => void save()}><Text style={ui.buttonText}>{busy ? en ? 'Saving…' : 'جارٍ الحفظ…' : en ? 'Save profile' : 'حفظ بيانات الملف'}</Text></Pressable>
       <Pressable disabled={busy} accessibilityRole="button" onPress={() => setEditing(false)}><Text style={[ui.link, en && styles.ltr]}>{en ? 'Close without saving' : 'إغلاق التعديل دون حفظ'}</Text></Pressable>
     </> : <>
-      <Text style={[ui.text, en && styles.ltr]}>{[profile.name, displayMajor, profile.institution, profile.education, profile.studyStatus, profile.studyDates].filter(Boolean).join(' · ') || (en ? 'Add education and interests to build your professional profile.' : 'أضف تعليمك واهتماماتك لبناء ملفك المهني.')}</Text>
+      <Text style={[ui.text, en && styles.ltr]}>{[profile.name, displayMajor, institutionLabel(profile.institution, en), profile.education, studyStatusLabel(profile.studyStatus, en), profile.studyDates].filter(Boolean).join(' · ') || (en ? 'Add education and interests to build your professional profile.' : 'أضف تعليمك واهتماماتك لبناء ملفك المهني.')}</Text>
       {profile.gpa !== null && profile.gpaScale !== null ? <Text style={[ui.text, en && styles.ltr]}>{en ? `GPA: ${profile.gpa} out of ${profile.gpaScale}` : `المعدل التراكمي: ${profile.gpa} من ${profile.gpaScale}`}</Text> : null}
       {profile.interests.length > 0 && <Text style={[ui.text, en && styles.ltr]}>{en ? `Interests: ${profile.interests.join(', ')}` : `اهتماماتي: ${profile.interests.join('، ')}`}</Text>}
       {profile.traits.length > 0 && <Text style={[ui.text, en && styles.ltr]}>{en ? `Traits: ${profile.traits.join(', ')}` : `سماتي: ${profile.traits.join('، ')}`}</Text>}

@@ -25,3 +25,7 @@ export async function saveLearningSchedule(value: LearningSchedule) {
   await scopedStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
   return normalized;
 }
+
+export async function clearLearningSchedule() {
+  await scopedStorage.removeItem(STORAGE_KEY);
+}

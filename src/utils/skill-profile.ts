@@ -161,3 +161,7 @@ export function clearReviewedCv() {
       current.excluded_cv_skill_ids.filter(id => cvIds(manual).includes(id)));
   });
 }
+// Full reset from the CV screen: CV facts, manual skills and manual facts all go.
+export function clearAllSkills() {
+  return updateProfile(() => compose([], null, []));
+}

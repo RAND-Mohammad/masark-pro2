@@ -7,11 +7,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CV_MIME_TYPES, formatCvSize } from '../utils/cv-file';
 import { getValidatedCvFile } from '../utils/cv-upload-file';
 import { analyzeCv } from '../utils/cv-api';
-import { readSkillProfile, saveReviewedCv, clearReviewedCv, type CvAnalysis, type CvProfile, type SkillProfile } from '../utils/skill-profile';
+import { readSkillProfile, saveReviewedCv, type CvProfile, type SkillProfile } from '../utils/skill-profile';
+import { clearCvSkillsAndPlan } from '../utils/clear-cv-data';
 import { captureDataScope } from '../utils/scoped-storage';
-import { loadSavedCv, storeCvFile, storeCvReview, deleteSavedCv } from '../utils/saved-cv';
+import { loadSavedCv, storeCvFile, storeCvReview } from '../utils/saved-cv';
 import { approvedCvAnalysis, createCvReview, cvReviewCounts, normalizeCvReview, CV_SECTIONS } from '../utils/cv-review';
 import type { CvReview } from '../utils/saved-cv.types';
+import type { CvAnalysis } from '../utils/skill-profile';
 import type { CvSection, ReviewSection } from '../utils/cv-review';
 import CvReviewSections from '../components/cv/CvReviewSections';
 import { needsCvReanalysis } from '../utils/cv-parser-version.mjs';
@@ -115,9 +117,9 @@ export default function UploadCvScreen() {
     if (locked.current) return;
     locked.current = true; setBusy(true); setStatus(t('جارٍ حذف السيرة…', 'Deleting CV…')); setError('');
     try {
-      const remaining = await clearReviewedCv();
+      const remaining = await clearCvSkillsAndPlan();
       scope.assertCurrent();
-      await deleteSavedCv();
+      personalState.setPersonal(current => current ? { ...current, careerGoal: null } : current);
       setFile(null); setReview(null); setSavedCv(remaining.cv); setSkillProfile(remaining); setConsent(false); setConfirmDelete(false); setConfirmReanalysis(false); setHistory(null); setReplacing(false); setView('summary');
     } catch { setError(t('تعذر إكمال حذف السيرة. حاول مجددًا.', 'Could not delete the CV. Try again.')); }
     finally { locked.current = false; setBusy(false); }
@@ -232,7 +234,7 @@ export default function UploadCvScreen() {
   const deleteBlock = <>
     <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(true)} style={styles.deleteAction}><LocalizedCopy ar="حذف السيرة المحفوظة" english="Delete saved CV" en={en} style={styles.deleteText} /></Pressable>
     {confirmDelete ? <View style={styles.confirmBox}>
-      <LocalizedCopy ar="تبي تحذف ملف السيرة والمعلومات والمهارات المستخرجة منه؟ تبقى المعلومات المضافة يدويًا والمهارات اليدوية وخطة التعلم." english="Delete the CV and the information and skills extracted from it? Manually added information, manual skills, and your learning plan will remain." en={en} style={styles.text} />
+      <LocalizedCopy ar="تبي تحذف السيرة وكل المهارات والمعلومات، حتى اللي انضافت يدويًا، مع المسار المختار وخطة التعلم وتقدمها؟ تبقى بياناتك الشخصية والأكاديمية. ما تقدر ترجعها." english="Delete the CV and all skills and information, including those added manually, plus your chosen path and your learning plan with its progress? Your personal and academic details stay. This cannot be undone." en={en} style={styles.text} />
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => void removeCv()}><LocalizedCopy ar="نعم، حذف السيرة" english="Yes, delete the CV" en={en} style={styles.deleteText} /></Pressable>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => setConfirmDelete(false)}><LocalizedCopy ar="إلغاء" english="Cancel" en={en} style={styles.link} /></Pressable>
     </View> : null}
@@ -410,7 +412,7 @@ export default function UploadCvScreen() {
               <LocalizedCopy ar="إكمال" english="Continue" en={en} style={styles.pendingAction} />
             </Pressable> : null}
             <View style={[styles.buttonRow, en && styles.row]}>
-              <Pressable accessibilityRole="button" disabled={busy} onPress={() => { if (review) setView('review'); else setShowSaved(!showSaved); }} style={[styles.button, styles.flex, busy && styles.disabled]}>
+              <Pressable accessibilityRole="button" disabled={busy} onPress={() => { if (!review) setReview(createCvReview(savedCv)); setShowSaved(false); setView('review'); }} style={[styles.button, styles.flex, busy && styles.disabled]}>
                 <LocalizedCopy ar="مراجعة المعلومات" english="Review details" en={en} style={styles.buttonText} />
               </Pressable>
               <Pressable accessibilityRole="button" disabled={busy} onPress={() => setReplacing(!replacing)} style={[styles.secondaryButton, styles.flex, busy && styles.disabled]}>
@@ -523,7 +525,7 @@ function SavedSections({ cv, en, names, t }: { cv: CvProfile; en: boolean; names
         status={sectionState}>
         <Text style={[styles.note, en && styles.ltr]}>{stateText}</Text>
         {rows.length ? rows.map((row, index) => <Text key={`${section}-${index}`} style={styles.savedEntry}>{[
-          ...Object.entries(row).filter(([key, value]) => key !== 'evidence' && key !== 'mapped_skill_id' && value && typeof value === 'string').map(([, value]) => value as string),
+          ...Object.entries(row).filter(([key, value]) => key !== 'evidence' && key !== 'mapped_skill_id' && key !== 'source' && value && typeof value === 'string').map(([, value]) => value as string),
           ...(Array.isArray((row as unknown as { technologies?: string[] }).technologies) ? [(row as unknown as { technologies: string[] }).technologies.join('، ')] : []),
         ].filter(Boolean).join(' · ')}</Text>) : <Text style={[styles.note, en && styles.ltr]}>{t('ما فيه معلومة معتمدة هنا. ممكن ما استُخرجت من هذا الملف.', 'No approved information here. It may not have been extracted from this file.')}</Text>}
       </DisclosureCard>;

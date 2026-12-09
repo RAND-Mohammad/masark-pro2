@@ -35,3 +35,12 @@ export async function addMarketSkillConfirmations(ids: string[]) {
   for (const id of ids) saved = await setMarketSkillConfirmation(id, true);
   return saved;
 }
+
+export function clearMarketSkillConfirmations() {
+  const operation = pending.then(async () => {
+    await scopedStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    return [] as string[];
+  });
+  pending = operation.catch(() => undefined);
+  return operation;
+}

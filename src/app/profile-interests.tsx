@@ -1,7 +1,7 @@
-import { ScrollView, Text } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PersonalProfileForm } from '../components/personal-profile-form';
-import { createAdaptiveStyles, ui } from '../constants/design';
+import { colors, createAdaptiveStyles, ui } from '../constants/design';
 import { useAppPreferences } from '../contexts/app-preferences-context';
 
 export default function ProfileInterestsScreen() {

@@ -71,3 +71,15 @@ export function addLearningPlanItems(ids: string[]): Promise<string[]> {
   });
   pending = operation.catch(() => undefined); return operation;
 }
+
+export function clearLearningPlan(): Promise<string[]> {
+  const scope = captureDataScope();
+  const operation = pending.then(async () => {
+    scope.assertCurrent();
+    await AsyncStorage.setItem(key, JSON.stringify([]));
+    scope.assertCurrent();
+    return [] as string[];
+  });
+  pending = operation.catch(() => undefined);
+  return operation;
+}
